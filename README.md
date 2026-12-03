@@ -27,7 +27,7 @@ MPU6050 back  (0x69) ─┘                 TCP 6000 (rep results)       │
 | `3_Java_Server` | `src/gymform/*.java` (14 files) | The server + trainer console (Eclipse) |
 | | `Dockerfile` | Builds the server image |
 | root | `docker-compose.yml`, `.env.example` | MySQL + server in Docker |
-| `docs` | `index.html` | Project website (GitHub Pages) |
+| `docs` | Unity WebGL build | Web demo on GitHub Pages (test sliders, no sensors) |
 | `4_Unity_Scripts` | `AvatarController.cs` | Moves the avatar, green/red flash, on-screen stats |
 | | `MullionGenerator.cs` | Optional: adds frame bars to the glass wall |
 
@@ -167,6 +167,18 @@ docker compose exec server java -cp "classes:lib/*" gymform.TrainerConsole
 Stop with `docker compose down` (data kept) or `docker compose down -v` (data deleted).
 Notes: on Windows use Docker Desktop and allow it through the firewall; inside Docker
 the `device_ip` column shows Docker's gateway address instead of the ESP32's IP.
+
+---
+
+## 4c. Web demo (GitHub Pages)
+
+The Unity scene also runs in a browser at **https://eersakiraht.github.io/smart-gym-form-correction/**.
+Browsers can't receive UDP, so the web version always uses **test mode**: on-screen sliders for the
+thigh and back angles plus *Good squat / Half squat / Leaning* buttons. Reps are judged in the browser
+with the same rules as the ESP32 (thigh ≥ 80°, back ≤ 45°) and flash green or red.
+
+To rebuild it: Unity → **File → Build Profiles → Web → Switch Platform** → Player Settings →
+Publishing Settings → **Compression Format: Disabled** → **Build** into the `docs` folder.
 
 ---
 

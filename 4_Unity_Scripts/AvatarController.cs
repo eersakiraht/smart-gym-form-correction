@@ -84,9 +84,14 @@ public class AvatarController : MonoBehaviour
     [Tooltip("Optional: shows the live back lean from the back sensor")]
     public TMP_Text backText;
 
-    [Header("Testing without the ESP32")]
+    [Header("Testing without the ESP32 (always on in WebGL builds)")]
     public bool useTestSlider = false;
     [Range(0, 110)] public float testThighAngle = 0;
+    [Range(0, 70)]  public float testBackAngle = 15;
+    [Tooltip("Draws on-screen sliders and squat buttons in test mode")]
+    public bool showTestControls = true;
+    [Tooltip("Same rules as the ESP32 sketch")]
+    public float testGoodDepth = 80, testMaxLean = 45, testStartAngle = 40, testEndAngle = 25;
 
     // ---- network thread data ----
     UdpClient udp;
@@ -120,6 +125,12 @@ public class AvatarController : MonoBehaviour
     Renderer[] renderers;
     Color[][] originalColors;
     float flashUntil;
+
+    // ---- test mode: judges reps locally with the ESP32 rules ----
+    bool testInRep;
+    float testMaxThigh, testMaxBack;
+    int testTotal, testGood;
+    Coroutine testRoutine;
 
     void Start()
     {
@@ -179,8 +190,12 @@ public class AvatarController : MonoBehaviour
             for (int m = 0; m < mats.Length; m++) originalColors[i][m] = GetColor(mats[m]);
         }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        useTestSlider = true;          // browsers can't receive UDP, so the web build uses the sliders
+#else
         StartListening();
-        SetText(statusText, "Waiting for data...");
+#endif
+        SetText(statusText, useTestSlider ? "Test mode" : "Waiting for data...");
         SetText(repsText, "Reps: 0");
         SetText(accuracyText, "Accuracy: --");
     }
@@ -261,7 +276,8 @@ public class AvatarController : MonoBehaviour
     void Update()
     {
         float targetThigh = useTestSlider ? testThighAngle : netThigh;
-        float targetBack = useTestSlider ? -1f : netBack;
+        float targetBack = useTestSlider ? testBackAngle : netBack;
+        if (useTestSlider) JudgeTestRep(testThighAngle, testBackAngle);
 
         float k = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
         thigh = Mathf.Lerp(thigh, Mathf.Clamp(targetThigh, 0f, 110f), k);
@@ -269,10 +285,10 @@ public class AvatarController : MonoBehaviour
         back = Mathf.Lerp(back, Mathf.Clamp(wantBack, 0f, maxLean), k);
 
         double secs = (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastPacketTicks)) / 1e7;
-        if (useTestSlider) SetText(statusText, "Test mode");
+        if (useTestSlider) { if (flashUntil == 0) SetText(statusText, "Test mode: move the sliders or press a squat button"); }
         else if (flashUntil == 0) SetText(statusText, secs < 1.0 ? "ESP32: connected" : "ESP32: no data");
         SetText(angleText, $"Thigh angle: {thigh:0}°");
-        if (useTestSlider || netBack < 0) SetText(backText, "Back lean: --");
+        if (!useTestSlider && netBack < 0) SetText(backText, "Back lean: --");
         else SetText(backText, $"Back lean: {back:0}°");
 
         while (repEvents.TryDequeue(out string msg)) HandleRep(msg);
@@ -439,6 +455,74 @@ public class AvatarController : MonoBehaviour
     static Vector3 WithSide(Vector3 dir, Vector3 right, float side)
     {
         return (dir.normalized * Mathf.Sqrt(1f - side * side) + right * side).normalized;
+    }
+
+    // ================= test mode =================
+    void JudgeTestRep(float t, float b)
+    {
+        if (!testInRep && t > testStartAngle) { testInRep = true; testMaxThigh = t; testMaxBack = b; }
+        if (!testInRep) return;
+        testMaxThigh = Mathf.Max(testMaxThigh, t);
+        testMaxBack  = Mathf.Max(testMaxBack, b);
+        if (t >= testEndAngle) return;
+
+        testInRep = false;
+        bool deep = testMaxThigh >= testGoodDepth, upright = testMaxBack <= testMaxLean;
+        bool ok = deep && upright;
+        testTotal++; if (ok) testGood++;
+        string reason = ok ? "OK" : (!deep && !upright ? "BOTH" : (!deep ? "DEPTH" : "LEAN"));
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        HandleRep(string.Format(inv, "REP|{0}|{1:0}|{2}|{3}|{4:0}|{5}",
+            ok ? "CORRECT" : "WRONG", testMaxThigh, testTotal, testGood, testMaxBack, reason));
+    }
+
+    System.Collections.IEnumerator PlayRep(float depth, float lean)
+    {
+        float startT = testThighAngle, startB = testBackAngle;
+        for (float k = 0; k < 1f; k += Time.deltaTime / 0.8f)
+        {
+            float e = Mathf.SmoothStep(0, 1, k);
+            testThighAngle = Mathf.Lerp(startT, depth, e); testBackAngle = Mathf.Lerp(startB, lean, e);
+            yield return null;
+        }
+        testThighAngle = depth; testBackAngle = lean;
+        yield return new WaitForSeconds(0.4f);
+        for (float k = 0; k < 1f; k += Time.deltaTime / 0.8f)
+        {
+            float e = Mathf.SmoothStep(0, 1, k);
+            testThighAngle = Mathf.Lerp(depth, 0, e); testBackAngle = Mathf.Lerp(lean, 10, e);
+            yield return null;
+        }
+        testThighAngle = 0; testBackAngle = 10;
+        testRoutine = null;
+    }
+
+    void StartRep(float depth, float lean)
+    {
+        if (testRoutine != null) StopCoroutine(testRoutine);
+        testRoutine = StartCoroutine(PlayRep(depth, lean));
+    }
+
+    void OnGUI()
+    {
+        if (!useTestSlider || !showTestControls) return;
+        float s = Screen.height / 720f;                       // scale with the screen
+        GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
+        float w = 460, h = 150, x = (Screen.width / s - w) / 2, y = Screen.height / s - h - 16;
+
+        GUI.Box(new Rect(x, y, w, h), GUIContent.none);
+        var label = new GUIStyle(GUI.skin.label) { fontSize = 16 };
+        var button = new GUIStyle(GUI.skin.button) { fontSize = 15 };
+
+        GUI.Label(new Rect(x + 14, y + 10, 120, 26), $"Thigh  {testThighAngle:0}°", label);
+        testThighAngle = GUI.HorizontalSlider(new Rect(x + 140, y + 18, w - 160, 20), testThighAngle, 0, 110);
+        GUI.Label(new Rect(x + 14, y + 44, 120, 26), $"Back  {testBackAngle:0}°", label);
+        testBackAngle = GUI.HorizontalSlider(new Rect(x + 140, y + 52, w - 160, 20), testBackAngle, 0, 70);
+
+        float bw = (w - 28 - 16) / 3;
+        if (GUI.Button(new Rect(x + 14, y + 90, bw, 44), "Good squat", button))          StartRep(92, 30);
+        if (GUI.Button(new Rect(x + 22 + bw, y + 90, bw, 44), "Half squat", button))     StartRep(55, 15);
+        if (GUI.Button(new Rect(x + 30 + 2 * bw, y + 90, bw, 44), "Leaning", button))    StartRep(85, 55);
     }
 
     // ================= feedback =================
