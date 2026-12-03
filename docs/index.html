@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Gym Form Correction</title>
+<meta name="description" content="Two motion sensors and an ESP32 judge every squat; a Java server saves it to MySQL and a Unity avatar flashes green or red.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --chalk:#F4F6F5; --ink:#1C222A; --steel:#5E6B78; --rule:#D5DBE0;
+    --mat:#E6EAEC; --go:#168A4A; --stop:#C7362B; --plate:#2754B8;
+    --display:"Barlow Condensed", "Arial Narrow", sans-serif;
+    --body:"Barlow", system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--chalk);color:var(--ink);font:400 1.0625rem/1.6 var(--body)}
+  a{color:var(--plate);text-underline-offset:3px}
+  a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--plate);outline-offset:3px}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+  h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0}
+  h2{font-size:2.4rem;margin-bottom:.6rem}
+  h3{font-size:1.4rem;font-weight:700}
+  p{margin:0 0 1rem;max-width:66ch}
+  code{font-size:.92em;background:var(--mat);padding:.1em .35em;border-radius:4px}
+  pre{background:var(--ink);color:#E9EEF2;padding:16px 18px;border-radius:8px;overflow-x:auto;font-size:.9rem;line-height:1.5}
+  pre code{background:none;padding:0}
+
+  /* top bar */
+  .bar{display:flex;justify-content:space-between;align-items:center;padding:18px 0;font-weight:600}
+  .bar a{color:var(--ink);text-decoration:none}
+  .bar nav{display:flex;gap:22px;font-size:.98rem}
+  .bar nav a{color:var(--steel)}
+  .bar nav a:hover{color:var(--ink)}
+
+  /* hero */
+  .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center;padding:36px 0 72px}
+  .hero h1{font-size:clamp(3rem,6.4vw,5.4rem);font-weight:800;letter-spacing:-.01em;text-transform:none}
+  .hero .lede{font-size:1.2rem;color:var(--steel);margin-top:18px}
+  .hero .actions{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+  .btn{display:inline-block;padding:12px 20px;border-radius:6px;font-weight:600;text-decoration:none;border:2px solid var(--ink)}
+  .btn.primary{background:var(--ink);color:var(--chalk)}
+  .btn.ghost{color:var(--ink)}
+
+  /* the live judge */
+  .judge{background:#fff;border:1px solid var(--rule);border-radius:14px;padding:20px 22px 22px}
+  .stage{position:relative;border-radius:10px;background:var(--mat);transition:background-color .25s}
+  .stage.good{background:#DDF1E4}
+  .stage.bad{background:#F7DEDB}
+  .stage svg{display:block;width:100%;height:auto}
+  .verdict{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px}
+  .verdict strong{font-family:var(--display);font-size:1.9rem;font-weight:800}
+  .verdict span{color:var(--steel);font-size:.98rem}
+  .good-text{color:var(--go)} .bad-text{color:var(--stop)} .idle-text{color:var(--steel)}
+  .ctrl{display:grid;grid-template-columns:auto 1fr 3.2em;gap:10px;align-items:center;margin-top:10px;font-weight:600}
+  .ctrl output{text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--ink)}
+  .presets{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .presets button{font:600 .95rem var(--body);padding:8px 12px;border-radius:6px;border:1px solid var(--rule);background:var(--chalk);color:var(--ink);cursor:pointer}
+  .presets button:hover{border-color:var(--ink)}
+  .note{font-size:.88rem;color:var(--steel);margin:12px 0 0}
+
+  section{padding:64px 0;border-top:1px solid var(--rule)}
+
+  /* flow */
+  .flow{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;counter-reset:s}
+  .flow li{counter-increment:s}
+  .flow li::before{content:counter(s);display:block;font:800 2.6rem/1 var(--display);color:var(--plate);margin-bottom:8px}
+  .flow p{font-size:.98rem;color:var(--steel)}
+
+  /* rules + results */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start}
+  table{border-collapse:collapse;width:100%;font-size:.97rem}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule)}
+  th{font-weight:600;color:var(--steel)}
+  td.num{font-variant-numeric:tabular-nums}
+  .dot{display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:6px;vertical-align:baseline}
+  .dot.g{background:var(--go)} .dot.r{background:var(--stop)}
+  .reps{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 10px}
+  .reps i{display:block;width:30px;height:30px;border-radius:5px}
+  .reps i.g{background:var(--go)} .reps i.r{background:var(--stop)}
+  .big{font:800 3.4rem/1 var(--display)}
+
+  /* architecture */
+  .arch{background:#fff;border:1px solid var(--rule);border-radius:14px;padding:18px;margin-top:24px}
+  .arch svg{display:block;width:100%;height:auto}
+
+  /* unit 4 */
+  .topics{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:24px;border-top:2px solid var(--ink)}
+  .topics div{padding:16px 16px 18px 0;border-bottom:1px solid var(--rule)}
+  .topics b{display:block;font-family:var(--display);font-size:1.25rem}
+  .topics span{color:var(--steel);font-size:.95rem}
+
+  .run{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+  .run ol{padding-left:1.2em;margin:12px 0 0}
+  .run li{margin-bottom:6px}
+
+  footer{padding:36px 0 56px;border-top:1px solid var(--rule);color:var(--steel);font-size:.95rem}
+
+  @media (max-width:880px){
+    .hero,.two,.run{grid-template-columns:1fr}
+    .flow{grid-template-columns:1fr 1fr}
+    .topics{grid-template-columns:1fr 1fr}
+    .bar nav{display:none}
+  }
+  @media (max-width:520px){
+    .flow,.topics{grid-template-columns:1fr}
+    h2{font-size:2rem}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto} .stage{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <a href="#">Smart Gym Form Correction</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#rules">Judging</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#run">Run it</a>
+      <a href="https://github.com/eersakiraht/smart-gym-form-correction">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Every squat judged the moment you stand back up.</h1>
+      <p class="lede">Two motion sensors on your thigh and upper back, an ESP32, a Java server and a Unity avatar that squats with you and flashes green for a correct rep, red for a wrong one. Every rep is saved to MySQL.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/eersakiraht/smart-gym-form-correction">View the code on GitHub</a>
+        <a class="btn ghost" href="#run">Run it yourself</a>
+      </div>
+    </div>
+
+    <div class="judge" aria-labelledby="judge-title">
+      <h3 id="judge-title" style="margin-bottom:12px">Try the judge</h3>
+      <div class="stage" id="stage">
+        <svg viewBox="0 0 400 300" role="img" aria-label="Side view of a person squatting">
+          <line x1="20" y1="268" x2="380" y2="268" stroke="#9AA6B1" stroke-width="2"/>
+          <g id="fig" stroke="#1C222A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <polyline id="leg" points=""/>
+            <line id="torso"/>
+            <line id="arm"/>
+            <line id="foot" x1="0" y1="0" x2="0" y2="0"/>
+          </g>
+          <circle id="head" r="17" fill="#1C222A"/>
+          <g font-family="Barlow, sans-serif" font-size="14" font-weight="600">
+            <text id="tLabel" fill="#2754B8"></text>
+            <text id="bLabel" fill="#2754B8"></text>
+          </g>
+        </svg>
+      </div>
+      <div class="verdict" aria-live="polite">
+        <strong id="vText" class="idle-text">Standing</strong>
+        <span id="vWhy">Lower the thigh slider to squat</span>
+      </div>
+      <label class="ctrl" for="depth">Thigh <input id="depth" type="range" min="0" max="110" value="0"><output id="dOut" for="depth">0°</output></label>
+      <label class="ctrl" for="lean">Back lean <input id="lean" type="range" min="0" max="70" value="10"><output id="lOut" for="lean">10°</output></label>
+      <div class="presets">
+        <button type="button" data-d="92" data-l="30">Good squat</button>
+        <button type="button" data-d="55" data-l="15">Half squat</button>
+        <button type="button" data-d="78" data-l="52">Leaning forward</button>
+        <button type="button" data-d="0" data-l="10">Stand up</button>
+      </div>
+      <p class="note">Same rules as the ESP32: thigh at least 80° and back lean at most 45°.</p>
+    </div>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <h2>How a rep travels</h2>
+    <p>From the moment your thigh moves to the avatar's flash takes a fraction of a second.</p>
+    <ol class="flow">
+      <li><h3>Sensors</h3><p>An MPU6050 on the mid-front thigh and an MPU-6500 between the shoulder blades share one I2C bus at addresses 0x68 and 0x69.</p></li>
+      <li><h3>ESP32</h3><p>Measures each tilt from your standing pose, scales it using a chair at 90°, and decides CORRECT or WRONG when you stand back up.</p></li>
+      <li><h3>Java server</h3><p>Receives live angles over UDP and rep results over TCP, keeps a session per device, and saves every rep with JDBC.</p></li>
+      <li><h3>Unity avatar</h3><p>Copies your thigh and back angles live, then flashes green or red with the reason: go deeper, or keep your chest up.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="rules">
+  <div class="wrap two">
+    <div>
+      <h2>How a rep is judged</h2>
+      <p>A rep starts when the thigh passes 40° and ends when it comes back under 25°. The deepest thigh angle and the biggest back lean in between decide the result.</p>
+      <table>
+        <thead><tr><th>Result</th><th>When</th><th>Avatar says</th></tr></thead>
+        <tbody>
+          <tr><td><span class="dot g"></span>Correct</td><td>thigh ≥ 80° and back ≤ 45°</td><td>Green flash</td></tr>
+          <tr><td><span class="dot r"></span>Depth</td><td>thigh under 80°</td><td>Go deeper</td></tr>
+          <tr><td><span class="dot r"></span>Lean</td><td>back over 45°</td><td>Keep your chest up</td></tr>
+          <tr><td><span class="dot r"></span>Both</td><td>both of the above</td><td>Both messages</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h2>Tested on a real person</h2>
+      <p>One calibrated session of 15 reps: 12 proper squats, one half squat and two leaning forward.</p>
+      <div class="big">15 / 15</div>
+      <p style="color:var(--steel)">reps judged correctly</p>
+      <div class="reps" aria-label="Rep results in order: 10 correct, 1 wrong, 1 correct, 2 wrong, 1 correct">
+        <i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="r"></i><i class="g"></i><i class="r"></i><i class="r"></i><i class="g"></i>
+      </div>
+      <table>
+        <thead><tr><th></th><th>Thigh depth</th><th>Back lean</th></tr></thead>
+        <tbody>
+          <tr><td>Proper squats</td><td class="num">83–106°</td><td class="num">22–38°</td></tr>
+          <tr><td>Half squat</td><td class="num">54°</td><td class="num">9°</td></tr>
+          <tr><td>Leaning forward</td><td class="num">75–77°</td><td class="num">48–50°</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="architecture">
+  <div class="wrap">
+    <h2>Architecture</h2>
+    <p>One Java server sits in the middle. Everything it talks to uses a different part of Java networking.</p>
+    <div class="arch">
+      <svg viewBox="0 0 900 330" role="img" aria-label="Sensors connect over I2C to the ESP32, which sends UDP 5005 and TCP 6000 over WiFi to the Java server, which uses JDBC to MySQL, UDP 6001 to Unity and RMI 1099 to the trainer console">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5E6B78"/></marker></defs>
+        <g font-family="Barlow, sans-serif" fill="#1C222A">
+          <g fill="none" stroke="#1C222A" stroke-width="1.6">
+            <rect x="10" y="60" width="150" height="56" rx="8"/>
+            <rect x="10" y="150" width="150" height="56" rx="8"/>
+            <rect x="240" y="104" width="150" height="58" rx="8"/>
+            <rect x="490" y="80" width="170" height="106" rx="8" stroke="#2754B8" stroke-width="2.4"/>
+            <rect x="740" y="20" width="150" height="56" rx="8"/>
+            <rect x="740" y="105" width="150" height="56" rx="8"/>
+            <rect x="740" y="190" width="150" height="56" rx="8"/>
+          </g>
+          <g fill="none" stroke="#5E6B78" stroke-width="1.6">
+            <path d="M160 88H200V126H238" marker-end="url(#ah)"/>
+            <path d="M160 178H200V140"/>
+            <path d="M390 122H488" marker-end="url(#ah)"/>
+            <path d="M390 146H488" marker-end="url(#ah)"/>
+            <path d="M660 104H700V48H738" marker-end="url(#ah)"/>
+            <path d="M660 133H738" marker-end="url(#ah)"/>
+            <path d="M662 160H700V218H738" marker-start="url(#ah)" marker-end="url(#ah)"/>
+          </g>
+          <g font-size="17" font-weight="600" text-anchor="middle">
+            <text x="85" y="86">Thigh sensor</text>
+            <text x="85" y="176">Back sensor</text>
+            <text x="315" y="130">ESP32</text>
+            <text x="575" y="118">Java server</text>
+            <text x="815" y="46">MySQL</text>
+            <text x="815" y="131">Unity avatar</text>
+            <text x="815" y="216">Trainer console</text>
+          </g>
+          <g font-size="13.5" fill="#5E6B78" text-anchor="middle">
+            <text x="85" y="104">0x68</text>
+            <text x="85" y="194">0x69</text>
+            <text x="315" y="149">judges each rep</text>
+            <text x="575" y="139">thread pool · sessions</text>
+            <text x="575" y="158">CircularBuffer · Stack</text>
+            <text x="815" y="64">gymform database</text>
+            <text x="815" y="149">green / red flash</text>
+            <text x="815" y="234">RMI client</text>
+            <text x="208" y="166" text-anchor="start">I2C</text>
+            <text x="440" y="114">UDP 5005</text>
+            <text x="440" y="166">TCP 6000</text>
+            <text x="712" y="38" text-anchor="end">JDBC</text>
+            <text x="700" y="126">UDP 6001</text>
+            <text x="712" y="240" text-anchor="end">RMI 1099</text>
+          </g>
+          <text x="440" y="200" font-size="13.5" fill="#5E6B78" text-anchor="middle">phone hotspot WiFi</text>
+          <text x="10" y="300" font-size="14" fill="#5E6B78">MySQL and the Java server can run in Docker; the ESP32 and Unity stay on the laptop.</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section id="java">
+  <div class="wrap">
+    <h2>What it uses from Unit 4</h2>
+    <p>Built in pure Java, with one topic from the syllabus behind each part.</p>
+    <div class="topics">
+      <div><b>InetAddress</b><span>shows the server's host and IP; identifies each ESP32</span></div>
+      <div><b>UDP sockets</b><span><code>DatagramSocket</code> for live angles in and Unity updates out</span></div>
+      <div><b>TCP sockets</b><span><code>ServerSocket</code> for rep results, one handler per wearable</span></div>
+      <div><b>Multithreading</b><span>a fixed thread pool of 5 serves several wearables at once</span></div>
+      <div><b>RMI</b><span><code>TrainerService</code> remote interface, registry on port 1099</span></div>
+      <div><b>Serialization</b><span><code>WorkoutReport</code> and <code>RepResult</code> cross RMI, with a transient field</span></div>
+      <div><b>JDBC</b><span><code>PreparedStatement</code>, generated keys and aggregate report queries</span></div>
+      <div><b>Data structures</b><span>CircularBuffer, HashMap, Stack for undo, PriorityQueue for worst reps</span></div>
+      <div><b>MySQL</b><span><code>users</code>, <code>sessions</code> and <code>reps</code> with a reason and timestamp per rep</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="run">
+  <div class="wrap">
+    <h2>Run it yourself</h2>
+    <div class="run">
+      <div>
+        <h3>Server with Docker</h3>
+        <p>Starts MySQL with the tables ready, plus the Java server.</p>
+<pre><code>git clone https://github.com/eersakiraht/smart-gym-form-correction
+cd smart-gym-form-correction
+cp .env.example .env     # set your own password
+docker compose up --build</code></pre>
+        <p class="note">Or run <code>database_setup.sql</code> in MySQL Workbench and start <code>ServerMain</code> in Eclipse.</p>
+      </div>
+      <div>
+        <h3>Every session</h3>
+        <ol>
+          <li>Laptop and ESP32 on the same phone hotspot</li>
+          <li>Start the server, then press Play in Unity</li>
+          <li>Strap both sensors on and press EN on the ESP32</li>
+          <li>Stand still, then sit on a chair with thighs parallel when the LED tells you</li>
+          <li>Stand up and squat</li>
+          <li>Open the trainer console for the report</li>
+        </ol>
+        <p class="note">Wiring, sensor placement and troubleshooting are in the <a href="https://github.com/eersakiraht/smart-gym-form-correction#readme">README</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Smart Gym Exercise Form Correction System with Real-Time Unity Avatar Feedback using Java Networking, RMI and JDBC. OOP mini project by <a href="https://github.com/eersakiraht">eersakiraht</a>.
+  </div>
+</footer>
+
+<script>
+(function(){
+  const d = document.getElementById('depth'), l = document.getElementById('lean');
+  const dOut = document.getElementById('dOut'), lOut = document.getElementById('lOut');
+  const stage = document.getElementById('stage'), vText = document.getElementById('vText'), vWhy = document.getElementById('vWhy');
+  const $ = id => document.getElementById(id);
+  const rad = a => a * Math.PI / 180;
+  const ANKLE = {x: 205, y: 262}, SHIN = 64, THIGH = 68, TORSO = 76;
+
+  function draw(t, b){
+    const shinTilt = Math.min(t, 90) / 90 * 30;
+    const knee = {x: ANKLE.x + SHIN * Math.sin(rad(shinTilt)), y: ANKLE.y - SHIN * Math.cos(rad(shinTilt))};
+    const hip  = {x: knee.x - THIGH * Math.sin(rad(t)), y: knee.y - THIGH * Math.cos(rad(t))};
+    const sh   = {x: hip.x + TORSO * Math.sin(rad(b)), y: hip.y - TORSO * Math.cos(rad(b))};
+    const head = {x: sh.x + 22 * Math.sin(rad(b)), y: sh.y - 22 * Math.cos(rad(b))};
+    $('leg').setAttribute('points', `${ANKLE.x},${ANKLE.y} ${knee.x},${knee.y} ${hip.x},${hip.y}`);
+    set($('foot'), ANKLE.x - 8, ANKLE.y + 2, ANKLE.x + 30, ANKLE.y + 2);
+    set($('torso'), hip.x, hip.y, sh.x, sh.y);
+    set($('arm'), sh.x, sh.y + 6, sh.x + 70, sh.y + 6);
+    $('head').setAttribute('cx', head.x); $('head').setAttribute('cy', head.y);
+    const tl = $('tLabel'); tl.setAttribute('x', knee.x + 14); tl.setAttribute('y', knee.y - 6); tl.textContent = Math.round(t) + '°';
+    const bl = $('bLabel'); bl.setAttribute('x', hip.x - 44); bl.setAttribute('y', hip.y - 30); bl.textContent = Math.round(b) + '°';
+  }
+  function set(el, x1, y1, x2, y2){ el.setAttribute('x1', x1); el.setAttribute('y1', y1); el.setAttribute('x2', x2); el.setAttribute('y2', y2); }
+
+  function judge(t, b){
+    stage.classList.remove('good', 'bad');
+    if (t < 40){ vText.className = 'idle-text'; vText.textContent = 'Standing'; vWhy.textContent = t < 25 ? 'Lower the thigh slider to squat' : 'Not a rep yet: under 40°'; return; }
+    const deep = t >= 80, upright = b <= 45;
+    if (deep && upright){ stage.classList.add('good'); vText.className = 'good-text'; vText.textContent = 'Correct'; vWhy.textContent = 'Deep enough, chest up'; }
+    else {
+      stage.classList.add('bad'); vText.className = 'bad-text'; vText.textContent = 'Wrong';
+      vWhy.textContent = !deep && !upright ? 'Go deeper and keep your chest up' : (!deep ? 'Go deeper' : 'Keep your chest up');
+    }
+  }
+  function update(){ const t = +d.value, b = +l.value; dOut.textContent = t + '°'; lOut.textContent = b + '°'; draw(t, b); judge(t, b); }
+  d.addEventListener('input', update); l.addEventListener('input', update);
+
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let anim = null;
+  document.querySelectorAll('.presets button').forEach(btn => btn.addEventListener('click', () => {
+    const t1 = +btn.dataset.d, b1 = +btn.dataset.l, t0 = +d.value, b0 = +l.value;
+    if (anim) cancelAnimationFrame(anim);
+    if (still){ d.value = t1; l.value = b1; update(); return; }
+    const start = performance.now(), dur = 700;
+    const step = now => {
+      const k = Math.min((now - start) / dur, 1), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      d.value = Math.round(t0 + (t1 - t0) * e); l.value = Math.round(b0 + (b1 - b0) * e); update();
+      if (k < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }));
+  update();
+})();
+</script>
+</body>
+</html>

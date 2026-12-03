@@ -1,0 +1,51 @@
+# Runs the MySQL database and the Java server in Docker.
+# The ESP32 and Unity stay on your laptop as usual.
+#
+#   docker compose up --build        start everything
+#   docker compose down              stop (data is kept)
+#   docker compose down -v           stop and delete all data
+#
+# Copy .env.example to .env and set your own password first.
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me}
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - ./1_Database/database_setup.sql:/docker-entrypoint-initdb.d/01_setup.sql:ro
+      - gym-data:/var/lib/mysql
+    ports:
+      - "3307:3306"            # 3307 so it doesn't clash with a MySQL already on 3306
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-change_me}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    build: ./3_Java_Server
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      GYM_DB_URL: jdbc:mysql://mysql:3306/gymform
+      GYM_DB_USER: root
+      GYM_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me}
+      GYM_UNITY_HOST: host.docker.internal   # Unity runs on the laptop, outside Docker
+      GYM_RMI_OBJECT_PORT: "1100"
+      RMI_HOSTNAME: localhost
+      TZ: ${TZ:-Asia/Kolkata}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "6000:6000"          # ESP32 rep results (TCP)
+      - "5005:5005/udp"      # ESP32 live angles (UDP)
+      - "1099:1099"          # RMI registry
+      - "1100:1100"          # RMI object
+    stdin_open: true
+    tty: true
+
+volumes:
+  gym-data:

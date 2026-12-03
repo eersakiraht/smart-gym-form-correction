@@ -1,0 +1,13 @@
+.env
+*.class
+bin/
+out/
+.metadata/
+.settings/
+.project
+.classpath
+*.zip
+# Unity
+Library/
+Temp/
+Logs/
