@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS reps (
 );
 
 -- Default user
-INSERT INTO users (name) SELECT 'Tharika' WHERE NOT EXISTS (SELECT 1 FROM users);
+INSERT INTO users (name) SELECT 'Demo User' WHERE NOT EXISTS (SELECT 1 FROM users);
 
 -- Check
 SELECT * FROM users;

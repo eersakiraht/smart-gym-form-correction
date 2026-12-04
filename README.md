@@ -85,7 +85,7 @@ sensor pin ─[F wire1 M]─[F wire2 M]─[F wire3 M]─► breadboard hole
 
 ### 3.1 MySQL (Workbench)
 - **New install:** open `database_setup.sql`, paste into a query tab, click ⚡
-- Check: `SELECT * FROM gymform.users;` shows **Tharika**
+- Check: `SELECT * FROM gymform.users;` shows **Demo User**
 
 ### 3.2 Java server (Eclipse)
 1. In your project: right-click **src → New → Package → `gymform`**
