@@ -15,6 +15,52 @@ MPU6050 back  (0x69) ─┘                 TCP 6000 (rep results)       │
 
 ---
 
+## 0. Plug-and-play demo (evaluator's laptop)
+
+Nothing to edit, no Arduino IDE, no IP addresses. The ESP32 makes its own WiFi and finds the
+server by itself.
+
+**One time, with internet:**
+1. Install **Docker Desktop** and start it.
+2. ```bash
+   git clone https://github.com/eersakiraht/smart-gym-form-correction
+   cd smart-gym-form-correction
+   cp .env.example .env
+   docker compose up -d --build
+   ```
+   This downloads MySQL, creates the `gymform` tables and starts the Java server. It restarts on its own
+   whenever Docker Desktop starts.
+3. Download **SmartGym-Windows.zip** from the repo's **Releases** and unzip it (the Unity avatar).
+
+**Every demo (no internet needed):**
+1. Power the ESP32 (USB power bank). The LED gives short blinks: it is waiting for the laptop.
+2. On the laptop, connect to WiFi **SmartGym-ESP32**, password **smartgym123**.
+   When Windows asks, choose **Private network** (or "Allow devices to find this PC").
+3. Open **SmartGym.exe**. If Windows Firewall asks, tick both boxes and **Allow**.
+4. Within a few seconds the ESP32 finds the server and starts the calibration (LED):
+   - fast blink 5 s, then solid: **stand straight** and keep still
+   - fast blink 5 s, then solid: **sit on a chair**, thighs parallel to the floor
+   - fast blink 5 s: stand up, LED off = **ready, start squatting**
+5. The avatar copies every squat live and flashes **green** (correct) or **red** (wrong).
+   Every rep is saved in MySQL (Workbench: `localhost`, port **3307**, user `root`, password from `.env`).
+
+The start order does not matter: the ESP32 keeps looking until the server is up, and finds it again
+if the laptop reconnects. Press **EN** on the ESP32 to recalibrate at any time.
+
+| LED | Meaning |
+|---|---|
+| Short blinks, repeating | Waiting for the laptop to join SmartGym-ESP32 / for the server |
+| Fast blink | Countdown, get into position |
+| Solid | Keep still, measuring |
+| Off | Ready |
+
+**If nothing happens:** check Docker Desktop shows both containers running (`docker compose ps`),
+the laptop is on SmartGym-ESP32, and the network is set to **Private** (Settings → Network & internet →
+Wi-Fi → SmartGym-ESP32 → Network profile type → Private). Windows blocks incoming connections on
+Public networks.
+
+---
+
 ## 1. What's in this package
 
 | Folder | File | What it is |
@@ -106,16 +152,16 @@ sensor pin ─[F wire1 M]─[F wire2 M]─[F wire3 M]─► breadboard hole
 ### 3.4 ESP32 (Arduino IDE)
 1. Board: **DOIT ESP32 DEVKIT V1**, Port: your COM port
 2. Upload `I2C_Scanner.ino` → must show **0x68 and 0x69**
-3. Open `TwoSensorSquat.ino`, fill in:
-   - `ssid`, `pass` (phone hotspot, **2.4 GHz**)
-   - `LAPTOP_IP` (from `ipconfig`, Wi-Fi IPv4)
-4. Upload
+3. Open `TwoSensorSquat.ino` and upload it. Nothing to fill in: with `OWN_WIFI = true` the ESP32
+   makes its own WiFi (**SmartGym-ESP32** / `smartgym123`) and finds the server automatically.
+   To use a phone hotspot instead, set `OWN_WIFI = false` and fill in `ssid` and `pass` (2.4 GHz);
+   the server is still found automatically.
 
 ---
 
 ## 4. Running it (every time, in this order)
 
-1. **Phone hotspot ON**, laptop connected to it (`ipconfig` → IP still matches `LAPTOP_IP`?)
+1. Laptop connected to WiFi **SmartGym-ESP32** (or the same hotspot as the ESP32 if `OWN_WIFI = false`)
 2. **MySQL** running (services.msc → MySQL80)
 3. **Eclipse → ServerMain.java → Run As → Java Application**
    ```
@@ -223,7 +269,7 @@ A rep **starts** when the thigh passes `START_ANGLE` and **ends** when it comes 
 | ESP32 stuck on "Connecting to WiFi…" | Hotspot on 2.4 GHz (iPhone: Maximise Compatibility), name/password exact, run `WiFi_Test.ino` |
 | "Thigh sensor (0x68) not responding!" | Check wiring, run `I2C_Scanner.ino` |
 | Scanner shows only 0x68 | Back sensor: AD0 → + rail, SDA → 20c, SCL → 25c |
-| "(TCP not connected - is ServerMain running?)" | Start ServerMain **before** pressing EN; check `LAPTOP_IP`; network profile **Private**; allow Java in Windows Firewall |
+| Short LED blinks never stop / "not found yet" | Server not running, laptop not on SmartGym-ESP32, or the network is **Public**: set it to **Private** and allow Java / Docker Desktop in Windows Firewall |
 | Unity says "ESP32: no data" | Check Eclipse is receiving; restart Play; laptop IP correct |
 | Avatar squats while you are standing | Calibration happened in a different pose: strap sensors in place first, then press EN and stand still during the countdown |
 | Avatar moves but never flashes green/red | Standing angle is above `END_ANGLE` → recalibrate standing still, or raise START/END angles |

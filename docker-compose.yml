@@ -1,7 +1,7 @@
 # Runs the MySQL database and the Java server in Docker.
 # The ESP32 and Unity stay on your laptop as usual.
 #
-#   docker compose up --build        start everything
+#   docker compose up -d --build     start everything (once, needs internet the first time)
 #   docker compose down              stop (data is kept)
 #   docker compose down -v           stop and delete all data
 #
@@ -10,6 +10,7 @@
 services:
   mysql:
     image: mysql:8.0
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me}
       TZ: ${TZ:-Asia/Kolkata}
@@ -26,6 +27,7 @@ services:
 
   server:
     build: ./3_Java_Server
+    restart: unless-stopped        # starts again with Docker Desktop, so it is always waiting
     depends_on:
       mysql:
         condition: service_healthy

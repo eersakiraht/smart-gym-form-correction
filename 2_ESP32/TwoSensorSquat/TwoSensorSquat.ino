@@ -12,11 +12,18 @@
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <Wire.h>
+#include <Preferences.h>
 
 // ====== CHANGE THESE ======
-const char* ssid      = "YOUR_HOTSPOT_NAME";
-const char* pass      = "YOUR_HOTSPOT_PASSWORD";
-const char* LAPTOP_IP = "10.63.27.194";
+// Plug-and-play: the ESP32 makes its own WiFi. Connect the laptop to it and
+// the ESP32 finds the server by itself - no IP address to type anywhere.
+const bool  OWN_WIFI = true;
+const char* AP_NAME  = "SmartGym-ESP32";
+const char* AP_PASS  = "smartgym123";        // at least 8 characters
+
+// Only used when OWN_WIFI = false (join a phone hotspot / router instead)
+const char* ssid     = "YOUR_HOTSPOT_NAME";
+const char* pass     = "YOUR_HOTSPOT_PASSWORD";
 // ==========================
 
 // ====== TUNING ======
@@ -129,10 +136,54 @@ void countdown(const char* msg) {
   }
 }
 
+// ---------- find the Java server automatically ----------
+// Tries the last server that worked, then every address on the network,
+// and keeps the first connection that accepts TCP port 6000.
+Preferences prefs;
+IPAddress serverIP;
+bool serverFound = false;
+
+bool tryServer(IPAddress ip, int timeoutMs) {
+  tcp.stop();
+  if (tcp.connect(ip, TCP_PORT, timeoutMs)) {
+    serverIP = ip; serverFound = true;
+    prefs.putUInt("server", (uint32_t)ip);
+    return true;
+  }
+  return false;
+}
+
+bool findServer() {
+  uint32_t saved = prefs.getUInt("server", 0);
+  if (saved && tryServer(IPAddress(saved), 500)) return true;
+
+  IPAddress me = OWN_WIFI ? WiFi.softAPIP() : WiFi.localIP();
+  int last = OWN_WIFI ? 20 : 254;           // own WiFi hands out .2, .3, ...
+  for (int i = 1; i <= last; i++) {
+    IPAddress ip(me[0], me[1], me[2], i);
+    if (ip == me) continue;
+    digitalWrite(2, i % 2);
+    if (tryServer(ip, OWN_WIFI ? 300 : 150)) return true;
+  }
+  return false;
+}
+
+void waitForServer() {
+  Serial.println("Looking for the Java server (port 6000)...");
+  while (!findServer()) {
+    if (OWN_WIFI)
+      Serial.printf("  not found yet - laptops connected to %s: %d\n", AP_NAME, WiFi.softAPgetStationNum());
+    else
+      Serial.println("  not found yet - is docker compose / ServerMain running?");
+    for (int k = 0; k < 4; k++) { digitalWrite(2, HIGH); delay(120); digitalWrite(2, LOW); delay(380); }
+  }
+  Serial.println("Server found at " + serverIP.toString());
+}
+
 // ---------- send one rep result over TCP ----------
 void sendRep(const char* result, const char* reason, float depth, float backLean, unsigned long ms) {
-  if (!tcp.connected()) tcp.connect(LAPTOP_IP, TCP_PORT);
-  if (!tcp.connected()) { Serial.println("(TCP not connected - is ServerMain running?)"); return; }
+  if (!tcp.connected()) tcp.connect(serverIP, TCP_PORT, 500);
+  if (!tcp.connected()) { Serial.println("(server not reachable - rep not saved)"); return; }
   if (back.present)
     tcp.printf("U1|%s|depth=%.0f|time=%lu|back=%.0f|reason=%s\n", result, depth, ms, backLean, reason);
   else
@@ -151,14 +202,25 @@ void setup() {
   Serial.println("Thigh sensor OK (0x68)");
   Serial.println(back.present ? "Back sensor OK (0x69)" : "No back sensor - thigh only mode");
 
-  WiFi.begin(ssid, pass);
-  Serial.print("Connecting to WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
-    digitalWrite(2, !digitalRead(2));   // blinking LED = connecting
-    delay(300);
-    Serial.print(".");
+  prefs.begin("smartgym", false);
+
+  if (OWN_WIFI) {
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP(AP_NAME, AP_PASS);
+    Serial.printf("WiFi \"%s\" is on (password %s). Connect the laptop to it.\n", AP_NAME, AP_PASS);
+  } else {
+    WiFi.begin(ssid, pass);
+    Serial.print("Connecting to WiFi");
+    while (WiFi.status() != WL_CONNECTED) {
+      digitalWrite(2, !digitalRead(2));   // blinking LED = connecting
+      delay(300);
+      Serial.print(".");
+    }
+    Serial.println("\nWiFi OK: " + WiFi.localIP().toString());
   }
-  Serial.println("\nWiFi OK: " + WiFi.localIP().toString());
+
+  // short blinks = waiting for the laptop + server; works in any start order
+  waitForServer();
 
   // STEP 1: standing = 0 degrees
   countdown("STEP 1: stand straight, look forward...");
@@ -185,8 +247,22 @@ void setup() {
 
   countdown("STEP 3: stand up straight...");
   Serial.println("Ready! Start squatting.");
+  if (!tcp.connected()) tcp.connect(serverIP, TCP_PORT, 500);
+}
 
-  tcp.connect(LAPTOP_IP, TCP_PORT);
+// ---------- keep the server connection alive ----------
+unsigned long lastCheck = 0;
+int failedChecks = 0;
+void keepConnected() {
+  if (millis() - lastCheck < 3000) return;
+  lastCheck = millis();
+  if (tcp.connected()) { failedChecks = 0; return; }
+  if (tcp.connect(serverIP, TCP_PORT, 300)) { failedChecks = 0; Serial.println("Reconnected to server"); return; }
+  if (++failedChecks >= 3) {               // laptop changed address or server moved
+    Serial.println("Server lost - searching again...");
+    if (findServer()) Serial.println("Server found at " + serverIP.toString());
+    failedChecks = 0;
+  }
 }
 
 void loop() {
@@ -197,7 +273,8 @@ void loop() {
   float b = bRaw < 0 ? -1 : min(bRaw * BACK_SCALE, 90.0f);   // back lean, -1 = no sensor
 
   // live angles -> UDP
-  udp.beginPacket(LAPTOP_IP, UDP_PORT);
+  keepConnected();
+  udp.beginPacket(serverIP, UDP_PORT);
   if (b >= 0) udp.printf("U1|THIGH=%.1f|BACK=%.1f", t, b);
   else        udp.printf("U1|THIGH=%.1f", t);
   udp.endPacket();
