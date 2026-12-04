@@ -98,7 +98,7 @@ sensor pin ─[F wire1 M]─[F wire2 M]─[F wire3 M]─► breadboard hole
 4. Open `Config.java` → set `DB_PASSWORD` to your MySQL root password
 
 ### 3.3 Unity
-1. Drag `AvatarController.cs` into **Assets** (replace the old one)
+1. Drag `AvatarController.cs` into **Assets**
 2. Select **Y Bot** → Avatar Controller component:
    - **Use Test Slider:** unticked (for real use)
    - **Arm Style:** StraightForward
@@ -235,29 +235,9 @@ A rep **starts** when the thigh passes `START_ANGLE` and **ends** when it comes 
 | "Access denied for user 'root'" | Wrong `DB_PASSWORD` in `Config.java` |
 | "Unknown column 'reason'" | Run `update_existing_database.sql` |
 | "Address already in use" | An old ServerMain is still running → stop all consoles in Eclipse |
-| Eclipse shows red errors on all files | Package is `gymform.gymform` → delete it, recreate `gymform`, copy the files again |
-
----
-
-## 8. Unit 4 mapping
-
-| Unit 4 topic | Where in the project |
-|---|---|
-| 4.1 Socket programming | ESP32 ↔ Java over WiFi sockets |
-| 4.2 InetAddress | `ServerMain` (laptop name/IP), `ClientHandler` (logs each ESP32's IP) |
-| 4.3 TCP and UDP | UDP for live angles (speed), TCP for rep results (reliability) — `UdpAngleReceiver`, `TcpServer`, `UnityBridge` |
-| 4.4 ServerSocket / Socket | `TcpServer` accepts wearables |
-| 4.5 Multi-threaded servers | Fixed thread pool (`ExecutorService`, 5 threads) |
-| 4.6 Multiple clients | One `ClientHandler` per connected wearable |
-| 4.7 RMI server & client | `TrainerService` (interface), `TrainerServiceImpl`, `TrainerConsole` |
-| 4.8 RMI registry | `LocateRegistry.createRegistry(1099)` in `ServerMain` |
-| 4.9 RMI & serialization | `RepResult`, `WorkoutReport` implement `Serializable` |
-| 4.10–4.12 JDBC | `RepDAO`: `DriverManager`, `PreparedStatement`, generated keys, aggregate queries |
-| Data structures | `CircularBuffer` (custom ring buffer), `HashMap` (device → session), `Stack` (undo last rep), `PriorityQueue` (worst reps) |
 
 ---
 
 ## 9. Credits
 - "Low Poly Gym Set" by vnbp (itch.io), CC BY 4.0
 - Y Bot character: Mixamo (Adobe)
-- POLYGON Sampler Pack: Synty Studios
