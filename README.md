@@ -196,7 +196,7 @@ docker compose up --build         # first run creates the gymform database autom
 
 | Port on the laptop | Used by |
 |---|---|
-| 6000/tcp, 5005/udp | ESP32 (send to the laptop's Wi-Fi IP as usual) |
+| 6000/tcp, 5005/udp | ESP32 (finds the laptop automatically) |
 | UDP 6001 | server → Unity on the laptop (`host.docker.internal`) |
 | 1099, 1100 | RMI trainer console |
 | 3307 | MySQL (connect Workbench to `localhost:3307` to browse the tables) |
@@ -266,11 +266,11 @@ A rep **starts** when the thigh passes `START_ANGLE` and **ends** when it comes 
 
 | Problem | Fix |
 |---|---|
-| ESP32 stuck on "Connecting to WiFi…" | Hotspot on 2.4 GHz (iPhone: Maximise Compatibility), name/password exact, run `WiFi_Test.ino` |
+| ESP32 stuck on "Connecting to WiFi…" (only with `OWN_WIFI = false`) | Hotspot on 2.4 GHz (iPhone: Maximise Compatibility), name/password exact, run `WiFi_Test.ino` |
 | "Thigh sensor (0x68) not responding!" | Check wiring, run `I2C_Scanner.ino` |
 | Scanner shows only 0x68 | Back sensor: AD0 → + rail, SDA → 20c, SCL → 25c |
 | Short LED blinks never stop / "not found yet" | Server not running, laptop not on SmartGym-ESP32, or the network is **Public**: set it to **Private** and allow Java / Docker Desktop in Windows Firewall |
-| Unity says "ESP32: no data" | Check Eclipse is receiving; restart Play; laptop IP correct |
+| Unity says "ESP32: no data" | Check the server is receiving (Eclipse console or `docker compose logs server`); laptop on SmartGym-ESP32; restart Unity |
 | Avatar squats while you are standing | Calibration happened in a different pose: strap sensors in place first, then press EN and stand still during the countdown |
 | Avatar moves but never flashes green/red | Standing angle is above `END_ANGLE` → recalibrate standing still, or raise START/END angles |
 | Proper squat reads only ~50° | Sensor not held firmly → stiff card + strap over the board; then set `DEPTH_SCALE` |

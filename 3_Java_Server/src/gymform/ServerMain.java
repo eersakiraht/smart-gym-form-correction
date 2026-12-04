@@ -18,7 +18,7 @@ public class ServerMain {
         // Unit 4.2: InetAddress - show this laptop's name and IP
         InetAddress local = InetAddress.getLocalHost();
         System.out.println("[NET] Host: " + local.getHostName() + "   IP: " + local.getHostAddress());
-        System.out.println("[NET] (Use the Wi-Fi IPv4 from ipconfig as LAPTOP_IP in the ESP32 sketch)");
+        System.out.println("[NET] The ESP32 finds this server automatically on port " + Config.TCP_PORT);
 
         // 1. Database
         RepDAO dao = new RepDAO();
