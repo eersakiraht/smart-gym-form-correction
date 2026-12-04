@@ -20,7 +20,6 @@ MPU6050 back  (0x69) ─┘                 TCP 6000 (rep results)       │
 | Folder | File | What it is |
 |---|---|---|
 | `1_Database` | `database_setup.sql` | Creates the database from scratch (fresh install) |
-| | `update_existing_database.sql` | Only if you already created `gymform` earlier: adds the `reason` column |
 | `2_ESP32` | `TwoSensorSquat/TwoSensorSquat.ino` | **Main ESP32 program** (1 or 2 sensors, auto-detected) |
 | | `I2C_Scanner/I2C_Scanner.ino` | Checks the sensors are wired (expects 0x68 and 0x69) |
 | | `WiFi_Test/WiFi_Test.ino` | Finds out why the ESP32 can't join the hotspot |
@@ -29,7 +28,6 @@ MPU6050 back  (0x69) ─┘                 TCP 6000 (rep results)       │
 | root | `docker-compose.yml`, `.env.example` | MySQL + server in Docker |
 | `docs` | Unity WebGL build | Web demo on GitHub Pages (test sliders, no sensors) |
 | `4_Unity_Scripts` | `AvatarController.cs` | Moves the avatar, green/red flash, on-screen stats |
-| | `MullionGenerator.cs` | Optional: adds frame bars to the glass wall |
 
 ---
 
@@ -87,13 +85,11 @@ sensor pin ─[F wire1 M]─[F wire2 M]─[F wire3 M]─► breadboard hole
 
 ### 3.1 MySQL (Workbench)
 - **New install:** open `database_setup.sql`, paste into a query tab, click ⚡
-- **Already have `gymform` from before:** run `update_existing_database.sql` instead
 - Check: `SELECT * FROM gymform.users;` shows **Tharika**
 
 ### 3.2 Java server (Eclipse)
 1. In your project: right-click **src → New → Package → `gymform`**
 2. Copy all 14 files from `3_Java_Server/src/gymform/` **into that package** (Ctrl+C in Explorer → click the package → Ctrl+V)
-   - The package must be called exactly `gymform`, **not** `gymform.gymform`
 3. Add **MySQL Connector/J** jar: right-click project → Build Path → Add External Archives
 4. Open `Config.java` → set `DB_PASSWORD` to your MySQL root password
 
