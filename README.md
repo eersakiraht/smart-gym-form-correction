@@ -39,7 +39,7 @@ server by itself.
 3. Open **SmartGym.exe**. If Windows Firewall asks, tick both boxes and **Allow**.
 4. Within a few seconds the ESP32 finds the server and starts the calibration (LED):
    - fast blink 5 s, then solid: **stand straight** and keep still
-   - fast blink 5 s, then solid: **sit on a chair**, thighs parallel to the floor
+   - LED blinks: **sit on a chair**, thighs parallel to the floor (no rush: it measures once you have been still for 1.5 s; solid LED = measuring)
    - fast blink 5 s: stand up, LED off = **ready, start squatting**
 5. The avatar copies every squat live and flashes **green** (correct) or **red** (wrong).
    Every rep is saved in MySQL (Workbench: `localhost`, port **3307**, user `root`, password from `.env`).
@@ -175,7 +175,7 @@ sensor pin ─[F wire1 M]─[F wire2 M]─[F wire3 M]─► breadboard hole
 6. **Strap both sensors in their final positions → press EN** (or unplug/replug the power bank), with a chair behind you
    - LED slow blink = connecting to WiFi
    - **STEP 1** – fast blink 5 s, then solid: stand straight, chest up, stay completely still (sets 0°)
-   - **STEP 2** – fast blink 5 s, then solid: **sit on the chair, thighs parallel to the floor**, back straight, stay still (sets 90°)
+   - **STEP 2** – LED blinks: **sit on the chair, thighs parallel to the floor**, back straight. It waits up to 20 s, measures once you have been still for 1.5 s (LED solid), and prints the live thigh tilt every second (sets 90°)
    - Serial Monitor shows `Parallel raw = 61.0 -> DEPTH_SCALE = 1.48` (measured for you every time)
    - **STEP 3** – fast blink 5 s: stand up · "Ready! Start squatting."
    - Don't touch the straps afterwards — if you do, press EN again
