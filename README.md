@@ -37,10 +37,10 @@ server by itself.
 2. On the laptop, connect to WiFi **SmartGym-ESP32**, password **smartgym123**.
    When Windows asks, choose **Private network** (or "Allow devices to find this PC").
 3. Open **SmartGym.exe**. If Windows Firewall asks, tick both boxes and **Allow**.
-4. Within a few seconds the ESP32 finds the server and starts the calibration (LED):
-   - fast blink 5 s, then solid: **stand straight** and keep still
-   - LED blinks: **sit on a chair**, thighs parallel to the floor (no rush: it measures once you have been still for 1.5 s; solid LED = measuring)
-   - fast blink 5 s: stand up, LED off = **ready, start squatting**
+4. Within a few seconds the ESP32 finds the server and calibrates (LED):
+   - fast blink 5 s: get into position, **stand straight**
+   - solid: keep still while it measures
+   - LED off = **ready, start squatting**
 5. The avatar copies every squat live and flashes **green** (correct) or **red** (wrong).
    Every rep is saved in MySQL (Workbench: `localhost`, port **3307**, user `root`, password from `.env`).
 
@@ -172,12 +172,10 @@ sensor pin ─[F wire1 M]─[F wire2 M]─[F wire3 M]─► breadboard hole
    ```
 4. **Unity → Play** (Game view, Play Maximized for demos)
 5. ESP32 on the **power bank**, sensors strapped on
-6. **Strap both sensors in their final positions → press EN** (or unplug/replug the power bank), with a chair behind you
+6. **Strap both sensors in their final positions → press EN** (or unplug/replug the power bank)
    - LED slow blink = connecting to WiFi
-   - **STEP 1** – fast blink 5 s, then solid: stand straight, chest up, stay completely still (sets 0°)
-   - **STEP 2** – LED blinks: **sit on the chair, thighs parallel to the floor**, back straight. It waits up to 20 s, measures once you have been still for 1.5 s (LED solid), and prints the live thigh tilt every second (sets 90°)
-   - Serial Monitor shows `Parallel raw = 61.0 -> DEPTH_SCALE = 1.48` (measured for you every time)
-   - **STEP 3** – fast blink 5 s: stand up · "Ready! Start squatting."
+   - fast blink 5 s, then solid: stand straight, chest up, stay completely still (sets 0°)
+   - LED off · "Ready! Start squatting."
    - Don't touch the straps afterwards — if you do, press EN again
 7. **Squat!**
 8. **Eclipse → TrainerConsole.java → Run As → Java Application** → type `1` for the report
@@ -241,7 +239,7 @@ A rep **starts** when the thigh passes `START_ANGLE` and **ends** when it comes 
 
 | Setting | Default | What to do |
 |---|---|---|
-| `DEPTH_SCALE` | auto | Measured at startup by the chair step (`90 ÷ raw reading on the chair`). The 1.8 in the code is only a fallback if the chair step looks wrong. |
+| `DEPTH_SCALE` | 1.8 | Makes a proper parallel squat read about 90°. If correct squats show red, raise it a little; if half squats show green, lower it. |
 | `BACK_SCALE` | 1.0 | Usually leave at 1.0 |
 | `GOOD_DEPTH` | 80 | Lower it if your proper squats get marked WRONG |
 | `MAX_LEAN` | 45 | Normal squats lean 30–45°. Raise to 50 if good squats get flagged |
@@ -249,7 +247,7 @@ A rep **starts** when the thigh passes `START_ANGLE` and **ends** when it comes 
 
 ### Hand test (no body needed)
 1. Hold thigh sensor in the right hand, back sensor in the left, both **upright, pins down**
-2. Press EN: hold both upright for STEP 1, tilt the right hand to 90° (flat) for STEP 2, back upright for STEP 3
+2. Press EN and hold both sensors upright until "Ready!"
 3. Tilt and bring back upright:
 
 | Test | Right hand (thigh) | Left hand (back) | Expected |
@@ -258,7 +256,7 @@ A rep **starts** when the thigh passes `START_ANGLE` and **ends** when it comes 
 | Half squat | ~45° | ~15° | WRONG – go deeper |
 | Leaning squat | 90° | ~60° | WRONG – keep your chest up |
 
-4. Press EN again (with the chair step) before strapping on
+4. Press EN again after strapping on
 
 ---
 

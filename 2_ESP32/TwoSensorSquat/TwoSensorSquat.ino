@@ -27,8 +27,7 @@ const char* pass     = "YOUR_HOTSPOT_PASSWORD";
 // ==========================
 
 // ====== TUNING ======
-float DEPTH_SCALE = 1.8;        // fallback only - measured automatically at startup (chair step)
-const float PARALLEL_ANGLE = 90; // thigh parallel to the floor = 90 degrees
+const float DEPTH_SCALE = 1.8;  // makes a proper parallel squat read about 90 degrees
 const float BACK_SCALE  = 1.0;  // usually 1.0 - the back is flat, so the sensor follows it well
 const float START_ANGLE = 40;   // rep starts when the thigh passes this
 const float END_ANGLE   = 25;   // rep ends when the thigh comes back above this
@@ -110,47 +109,6 @@ float angleOf(Imu &s) {
   float n1 = sqrt(s.fx * s.fx + s.fy * s.fy + s.fz * s.fz);
   float n0 = sqrt(s.g0x * s.g0x + s.g0y * s.g0y + s.g0z * s.g0z);
   return acos(constrain(dot / (n1 * n0), -1.0, 1.0)) * 180.0 / PI;
-}
-
-// ---------- average raw thigh tilt over ~1.2 s (for the chair step) ----------
-float averageRaw(Imu &s) {
-  for (int i = 0; i < 20; i++) { angleOf(s); delay(20); }   // let the filter settle
-  float sum = 0; int n = 0;
-  for (int i = 0; i < 60; i++) {
-    float a = angleOf(s);
-    if (a >= 0) { sum += a; n++; }
-    delay(20);
-  }
-  return n ? sum / n : -1;
-}
-
-// ---------- STEP 2: wait until the person is really sitting, then measure ----------
-// Sitting = thigh tilted more than 30 degrees and held still for 1.5 s.
-// Returns the averaged raw angle, or -1 if nobody sat down within timeoutMs.
-float waitForSitting(Imu &s, unsigned long timeoutMs) {
-  unsigned long start = millis(), stillSince = 0, lastPrint = 0;
-  float last = -1;
-  while (millis() - start < timeoutMs) {
-    float a = angleOf(s);
-    digitalWrite(2, (millis() / 250) % 2);            // blinking LED = sit down now
-    if (millis() - lastPrint > 1000) {
-      Serial.printf("  thigh tilt now: %.0f\n", a);
-      lastPrint = millis();
-    }
-    if (a > 30 && last > 0 && fabs(a - last) < 1.5) {
-      if (stillSince == 0) stillSince = millis();
-      if (millis() - stillSince > 1500) {
-        Serial.println("Sitting detected - measuring, stay completely still");
-        digitalWrite(2, HIGH);                        // solid LED = keep still
-        return averageRaw(s);
-      }
-    } else {
-      stillSince = 0;
-    }
-    last = a;
-    delay(50);
-  }
-  return -1;
 }
 
 // ---------- countdown with fast blinking LED ----------
@@ -251,29 +209,14 @@ void setup() {
   // short blinks = waiting for the laptop + server; works in any start order
   waitForServer();
 
-  // STEP 1: standing = 0 degrees
-  countdown("STEP 1: stand straight, look forward...");
-  Serial.println("Calibrating standing - stay completely still");
+  // Calibrate the standing position (0 degrees), then start squatting
+  countdown("Stand straight, look forward and keep still...");
+  Serial.println("Calibrating - stay completely still");
   digitalWrite(2, HIGH);                // solid LED = stay still
   delay(500);
   calibrate(thigh);
   calibrate(back);
-  digitalWrite(2, LOW);
-
-  // STEP 2: sit on a chair, thigh parallel to the floor = 90 degrees
-  Serial.println("STEP 2: sit on the chair, thighs parallel to the floor, back straight...");
-  Serial.println("  (no rush - it measures once you have been still on the chair for 1.5 s)");
-  float rawParallel = waitForSitting(thigh, 20000);
-  digitalWrite(2, LOW);
-
-  if (rawParallel >= 30 && rawParallel <= 100) {
-    DEPTH_SCALE = PARALLEL_ANGLE / rawParallel;
-    Serial.printf("Parallel raw = %.1f  ->  DEPTH_SCALE = %.2f\n", rawParallel, DEPTH_SCALE);
-  } else {
-    Serial.printf("Parallel raw = %.1f looks wrong - using fallback DEPTH_SCALE %.2f\n", rawParallel, DEPTH_SCALE);
-  }
-
-  countdown("STEP 3: stand up straight...");
+  digitalWrite(2, LOW);                 // LED off = ready
   Serial.println("Ready! Start squatting.");
   if (!tcp.connected()) tcp.connect(serverIP, TCP_PORT, 500);
 }
