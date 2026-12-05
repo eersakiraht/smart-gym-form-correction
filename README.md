@@ -30,13 +30,12 @@ server by itself.
    ```
    This downloads MySQL, creates the `gymform` tables and starts the Java server. It restarts on its own
    whenever Docker Desktop starts.
-3. Download **SmartGym-Windows.zip** from the repo's **Releases** and unzip it (the Unity avatar).
 
 **Every demo (no internet needed):**
 1. Power the ESP32 (USB power bank). The LED gives short blinks: it is waiting for the laptop.
 2. On the laptop, connect to WiFi **SmartGym-ESP32**, password **smartgym123**.
    When Windows asks, choose **Private network** (or "Allow devices to find this PC").
-3. Open **SmartGym.exe**. If Windows Firewall asks, tick both boxes and **Allow**.
+3. Open **`5_Unity_App/SmartGym.exe`** (the Unity avatar, no Unity install needed). If Windows Firewall asks, tick both boxes and **Allow**.
 4. Within a few seconds the ESP32 finds the server and calibrates (LED):
    - fast blink 5 s: get into position, **stand straight**
    - solid: keep still while it measures
@@ -72,6 +71,7 @@ Public networks.
 | `3_Java_Server` | `src/gymform/*.java` (14 files) | The server + trainer console (Eclipse) |
 | | `Dockerfile` | Builds the server image |
 | root | `docker-compose.yml`, `.env.example` | MySQL + server in Docker |
+| `5_Unity_App` | `SmartGym.exe` + files | Ready-to-run Unity avatar for Windows |
 | `docs` | Unity WebGL build | Web demo on GitHub Pages (test sliders, no sensors) |
 | `4_Unity_Scripts` | `AvatarController.cs` | Moves the avatar, green/red flash, on-screen stats |
 
