@@ -89,12 +89,12 @@ void calibrate(Imu &s) {
   if (!s.present) return;
   float x, y, z;
   s.g0x = s.g0y = s.g0z = 0;
-  for (int i = 0; i < 100; i++) {
+  for (int i = 0; i < 50; i++) {
     readAccel(s.addr, x, y, z);
     s.g0x += x; s.g0y += y; s.g0z += z;
-    delay(20);
+    delay(10);
   }
-  s.g0x /= 100; s.g0y /= 100; s.g0z /= 100;
+  s.g0x /= 50; s.g0y /= 50; s.g0z /= 50;
   s.fx = s.g0x; s.fy = s.g0y; s.fz = s.g0z;
 }
 
@@ -112,9 +112,9 @@ float angleOf(Imu &s) {
 }
 
 // ---------- countdown with fast blinking LED ----------
-void countdown(const char* msg) {
+void countdown(const char* msg, int seconds = 3) {
   Serial.println(msg);
-  for (int i = 5; i > 0; i--) {
+  for (int i = seconds; i > 0; i--) {
     Serial.printf("  measuring in %d...\n", i);
     for (int k = 0; k < 5; k++) {
       digitalWrite(2, HIGH); delay(100);
@@ -141,16 +141,18 @@ bool tryServer(IPAddress ip, int timeoutMs) {
 }
 
 bool findServer() {
+  if (OWN_WIFI && WiFi.softAPgetStationNum() == 0) return false;   // no laptop joined yet
+
   uint32_t saved = prefs.getUInt("server", 0);
-  if (saved && tryServer(IPAddress(saved), 500)) return true;
+  if (saved && tryServer(IPAddress(saved), 300)) return true;
 
   IPAddress me = OWN_WIFI ? WiFi.softAPIP() : WiFi.localIP();
-  int last = OWN_WIFI ? 20 : 254;           // own WiFi hands out .2, .3, ...
-  for (int i = 1; i <= last; i++) {
+  int first = OWN_WIFI ? 2 : 1, last = OWN_WIFI ? 10 : 254;   // own WiFi hands out .2, .3, ...
+  for (int i = first; i <= last; i++) {
     IPAddress ip(me[0], me[1], me[2], i);
     if (ip == me) continue;
     digitalWrite(2, i % 2);
-    if (tryServer(ip, OWN_WIFI ? 300 : 150)) return true;
+    if (tryServer(ip, OWN_WIFI ? 200 : 150)) return true;
   }
   return false;
 }
@@ -162,9 +164,24 @@ void waitForServer() {
       Serial.printf("  not found yet - laptops connected to %s: %d\n", AP_NAME, WiFi.softAPgetStationNum());
     else
       Serial.println("  not found yet - is docker compose / ServerMain running?");
-    for (int k = 0; k < 4; k++) { digitalWrite(2, HIGH); delay(120); digitalWrite(2, LOW); delay(380); }
+    digitalWrite(2, HIGH); delay(100); digitalWrite(2, LOW); delay(400);   // short blink = still looking
   }
   Serial.println("Server found at " + serverIP.toString());
+}
+
+// ---------- calibrate the standing position (0 degrees) ----------
+// Runs at start-up, and again whenever the BOOT button is pressed:
+// no restart, so the WiFi and the server connection stay up.
+void recalibrate() {
+  countdown("Stand straight, look forward and keep still...");
+  Serial.println("Calibrating - stay completely still");
+  digitalWrite(2, HIGH);                // solid LED = stay still
+  delay(200);
+  calibrate(thigh);
+  calibrate(back);
+  digitalWrite(2, LOW);                 // LED off = ready
+  inRep = false;
+  Serial.println("Ready! Start squatting.  (press BOOT to recalibrate)");
 }
 
 // ---------- send one rep result over TCP ----------
@@ -209,15 +226,8 @@ void setup() {
   // short blinks = waiting for the laptop + server; works in any start order
   waitForServer();
 
-  // Calibrate the standing position (0 degrees), then start squatting
-  countdown("Stand straight, look forward and keep still...");
-  Serial.println("Calibrating - stay completely still");
-  digitalWrite(2, HIGH);                // solid LED = stay still
-  delay(500);
-  calibrate(thigh);
-  calibrate(back);
-  digitalWrite(2, LOW);                 // LED off = ready
-  Serial.println("Ready! Start squatting.");
+  pinMode(0, INPUT_PULLUP);             // BOOT button = recalibrate later without restarting
+  recalibrate();
   if (!tcp.connected()) tcp.connect(serverIP, TCP_PORT, 500);
 }
 
@@ -237,6 +247,10 @@ void keepConnected() {
 }
 
 void loop() {
+  if (digitalRead(0) == LOW) {          // BOOT button pressed
+    while (digitalRead(0) == LOW) delay(10);   // wait for release
+    recalibrate();
+  }
   float raw = angleOf(thigh);
   if (raw < 0) { delay(50); return; }
   float t = min(raw * DEPTH_SCALE, 120.0f);          // corrected thigh angle

@@ -37,14 +37,16 @@ server by itself.
    When Windows asks, choose **Private network** (or "Allow devices to find this PC").
 3. Open **`5_Unity_App/SmartGym.exe`** (the Unity avatar, no Unity install needed). If Windows Firewall asks, tick both boxes and **Allow**.
 4. Within a few seconds the ESP32 finds the server and calibrates (LED):
-   - fast blink 5 s: get into position, **stand straight**
+   - fast blink 3 s: get into position, **stand straight**
    - solid: keep still while it measures
    - LED off = **ready, start squatting**
 5. The avatar copies every squat live and flashes **green** (correct) or **red** (wrong).
    Every rep is saved in MySQL (Workbench: `localhost`, port **3307**, user `root`, password from `.env`).
 
 The start order does not matter: the ESP32 keeps looking until the server is up, and finds it again
-if the laptop reconnects. Press **EN** on the ESP32 to recalibrate at any time.
+if the laptop reconnects. To recalibrate, press **BOOT** on the ESP32 (not EN): it recalibrates in
+about 4 seconds and keeps the WiFi connection. EN restarts the ESP32, so the laptop has to rejoin
+SmartGym-ESP32 first, which takes longer.
 
 | LED | Meaning |
 |---|---|
@@ -174,7 +176,7 @@ sensor pin ─[F wire1 M]─[F wire2 M]─[F wire3 M]─► breadboard hole
 5. ESP32 on the **power bank**, sensors strapped on
 6. **Strap both sensors in their final positions → press EN** (or unplug/replug the power bank)
    - LED slow blink = connecting to WiFi
-   - fast blink 5 s, then solid: stand straight, chest up, stay completely still (sets 0°)
+   - fast blink 3 s, then solid: stand straight, chest up, stay completely still (sets 0°)
    - LED off · "Ready! Start squatting."
    - Don't touch the straps afterwards — if you do, press EN again
 7. **Squat!**
