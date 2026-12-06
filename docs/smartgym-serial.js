@@ -2,13 +2,20 @@
 // Plug the ESP32 into the computer with USB, click "Connect sensor (USB)" and pick the port.
 // Works in Chrome and Edge on a computer (Web Serial). No server, WiFi or firewall needed.
 (function () {
+  // page colours: dark background, light footer so it stays readable
+  var css = document.createElement('style');
+  css.textContent = 'body{background:#383838}' +
+    '#unity-build-title{color:#f2f2f2}' +
+    '#unity-logo-title-footer{filter:invert(1)}';
+  document.head.appendChild(css);
+
   var box = document.createElement('div');
   box.style.cssText = 'position:fixed;top:12px;right:12px;z-index:10;font:14px Arial,sans-serif;' +
-    'background:rgba(255,255,255,.92);border:1px solid #9aa7b8;border-radius:8px;padding:10px 12px;max-width:260px';
+    'background:rgba(255,255,255,.95);border:1px solid #9aa7b8;border-radius:0;padding:10px 12px;max-width:260px';
   var btn = document.createElement('button');
   btn.textContent = 'Connect sensor (USB)';
-  btn.style.cssText = 'font:600 14px Arial,sans-serif;padding:8px 12px;border-radius:6px;border:1px solid #1f3a68;' +
-    'background:#1f3a68;color:#fff;cursor:pointer;width:100%';
+  btn.style.cssText = 'font:600 14px Arial,sans-serif;padding:8px 12px;border-radius:0;border:1px solid #000;' +
+    'background:#000;color:#fff;cursor:pointer;width:100%';
   var status = document.createElement('div');
   status.style.cssText = 'margin-top:6px;color:#333;font-size:12.5px';
   status.textContent = 'No sensor: use the sliders, or plug in the ESP32.';
