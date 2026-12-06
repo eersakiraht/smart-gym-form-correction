@@ -264,15 +264,27 @@ public class AvatarController : MonoBehaviour
     static extern void SmartGymConnect(string url, string objectName);
 #endif
 
-    // called by the browser (Assets/Plugins/WebGL/SmartGymSocket.jslib)
-    public void OnSocketMessage(string msg) { ProcessMessage(msg.Trim()); }
+    // Live sources in the web build: the Java server (WebSocket) or the ESP32 itself over USB (Web Serial).
+    // USB wins when both are connected, so each rep is shown once.
+    bool wsLive, serialLive;
 
-    public void OnSocketStatus(string status)
+    // called by the browser: Assets/Plugins/WebGL/SmartGymSocket.jslib
+    public void OnSocketMessage(string msg) { if (!serialLive) ProcessMessage(msg.Trim()); }
+    public void OnSocketStatus(string status) { wsLive = status == "open"; UpdateLiveMode(); }
+
+    // called by the page's USB script: docs/smartgym-serial.js
+    public void OnSerialMessage(string msg) { ProcessMessage(msg.Trim()); }
+    public void OnSerialStatus(string status) { serialLive = status == "open"; UpdateLiveMode(); }
+
+    void UpdateLiveMode()
     {
-        bool live = status == "open";
-        useTestSlider = !live;              // live data when the server is reachable, sliders otherwise
-        testInRep = false;
-        Debug.Log("[Avatar] WebSocket " + status);
+        bool live = wsLive || serialLive;
+        if (useTestSlider == live)          // only when it changes
+        {
+            useTestSlider = !live;          // live data when connected, sliders otherwise
+            testInRep = false;
+            Debug.Log("[Avatar] " + (live ? "live data" : "test mode"));
+        }
     }
 
     void ReceiveLoop()

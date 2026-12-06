@@ -74,6 +74,7 @@ Public networks.
 | | `Dockerfile` | Builds the server image |
 | root | `docker-compose.yml`, `.env.example` | MySQL + server in Docker |
 | `5_Unity_App` | `SmartGym.exe` + files | Ready-to-run Unity avatar for Windows |
+| `web` | `smartgym-serial.js`, `patch_web_build.py` | USB support added to each web build |
 | `docs` | Unity WebGL build | Web demo on GitHub Pages (test sliders, no sensors) |
 | `4_Unity_Scripts` | `AvatarController.cs` | Moves the avatar, green/red flash, on-screen stats |
 
@@ -213,21 +214,29 @@ the `device_ip` column shows Docker's gateway address instead of the ESP32's IP.
 
 ---
 
-## 4c. Web demo (GitHub Pages) - live with the hardware
+## 4c. Web demo (GitHub Pages) - works with the hardware on any computer
 
-The Unity scene also runs in a browser at **https://eersakiraht.github.io/smart-gym-form-correction/**.
+Open **https://eersakiraht.github.io/smart-gym-form-correction/** in **Chrome or Edge** on a computer.
 
-- **With the hardware:** open the page on the laptop that runs the server (Docker or Eclipse).
-  Browsers can't receive UDP, so the server also sends every message over a **WebSocket on port 6002**,
-  and the web avatar connects to `ws://localhost:6002` by itself. The avatar then moves with the real
-  sensors, exactly like `SmartGym.exe`. If the browser asks to *access devices on your local network*,
-  click **Allow**.
-- **Without the hardware or server:** after a few seconds the page falls back to **test mode**: on-screen
-  sliders and *Good squat / Half squat / Leaning* buttons, judged with the same rules (thigh ≥ 80°, back ≤ 45°).
+**Any computer, with the hardware (no server, no WiFi, no firewall):**
+1. Plug the ESP32 into the computer with the USB cable (Windows installs the CP210x driver by itself;
+   if no port appears, install the *CP210x USB to UART* driver from Silicon Labs).
+2. Click **Connect sensor (USB)** at the top right and pick the port (CP210x / USB serial).
+3. Press **BOOT** on the ESP32, stand still for the 3-second countdown, then squat.
+   The avatar moves live and flashes green or red. (Reps are not saved to MySQL in this mode.)
+
+**On the laptop running the Docker server:** the page also connects to the server by itself
+(WebSocket, port 6002), so it moves even without the USB cable; reps are saved to MySQL as usual.
+
+**No hardware:** the page uses **test mode**: on-screen sliders and *Good squat / Half squat / Leaning*
+buttons, judged with the same rules (thigh ≥ 80°, back ≤ 45°).
+
+Firefox, Safari and phones can't read USB (no Web Serial), so they only get test mode.
 
 To rebuild it: put `4_Unity_Scripts/Plugins/WebGL/SmartGymSocket.jslib` in the Unity project at
 `Assets/Plugins/WebGL/`, then **File → Build Profiles → Web → Switch Profile** → Player Settings →
-Publishing Settings → **Compression Format: Disabled** → **Build**, and copy the build into `docs/`.
+Publishing Settings → **Compression Format: Disabled** → **Build**. Copy the build into `docs/` and run
+`python web/patch_web_build.py docs/index.html` (adds the USB button).
 
 ---
 

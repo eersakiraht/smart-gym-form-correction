@@ -4,10 +4,15 @@
 //  Thigh sensor : AD0 -> GND  (address 0x68)  - required
 //  Back sensor  : AD0 -> 3V3  (address 0x69)  - optional, found automatically
 //
-//  Sends to the Java server:
+//  Sends to the Java server (when one is found on the WiFi):
 //    UDP 5005 : U1|THIGH=72.4|BACK=31.0               (live, 20 times a second)
 //    TCP 6000 : U1|WRONG|depth=86|time=1500|back=58|reason=LEAN   (once per rep)
 //               reason = OK, DEPTH (not deep enough), LEAN (back too far forward) or BOTH
+//
+//  Always sends over USB (115200 baud), for the GitHub Pages avatar (Web Serial):
+//    ANGLE|72.4|31.0                                  (live)
+//    REP|WRONG|86|5|4|58|LEAN    (result|depth|total|correct|back|reason)
+//  It starts straight away; a server is optional and is looked for in the background.
 // =====================================================================
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -123,8 +128,8 @@ void countdown(const char* msg, int seconds = 3) {
   }
 }
 
-// ---------- find the Java server automatically ----------
-// Tries the last server that worked, then every address on the network,
+// ---------- find the Java server automatically (optional) ----------
+// Tries the last server that worked, then each address on the network,
 // and keeps the first connection that accepts TCP port 6000.
 Preferences prefs;
 IPAddress serverIP;
@@ -140,33 +145,25 @@ bool tryServer(IPAddress ip, int timeoutMs) {
   return false;
 }
 
-bool findServer() {
-  if (OWN_WIFI && WiFi.softAPgetStationNum() == 0) return false;   // no laptop joined yet
-
-  uint32_t saved = prefs.getUInt("server", 0);
-  if (saved && tryServer(IPAddress(saved), 300)) return true;
+// One small search step, called from loop(): tries one address at most once a second,
+// so the sensors keep running (and USB keeps sending) while there is no server.
+unsigned long lastSearch = 0;
+int searchIndex = 0;
+void searchStep() {
+  if (serverFound || millis() - lastSearch < 1000) return;
+  lastSearch = millis();
+  if (OWN_WIFI && WiFi.softAPgetStationNum() == 0) return;          // no laptop on the WiFi
+  if (!OWN_WIFI && WiFi.status() != WL_CONNECTED) return;
 
   IPAddress me = OWN_WIFI ? WiFi.softAPIP() : WiFi.localIP();
-  int first = OWN_WIFI ? 2 : 1, last = OWN_WIFI ? 10 : 254;   // own WiFi hands out .2, .3, ...
-  for (int i = first; i <= last; i++) {
-    IPAddress ip(me[0], me[1], me[2], i);
-    if (ip == me) continue;
-    digitalWrite(2, i % 2);
-    if (tryServer(ip, OWN_WIFI ? 200 : 150)) return true;
-  }
-  return false;
-}
-
-void waitForServer() {
-  Serial.println("Looking for the Java server (port 6000)...");
-  while (!findServer()) {
-    if (OWN_WIFI)
-      Serial.printf("  not found yet - laptops connected to %s: %d\n", AP_NAME, WiFi.softAPgetStationNum());
-    else
-      Serial.println("  not found yet - is docker compose / ServerMain running?");
-    digitalWrite(2, HIGH); delay(100); digitalWrite(2, LOW); delay(400);   // short blink = still looking
-  }
-  Serial.println("Server found at " + serverIP.toString());
+  int first = OWN_WIFI ? 2 : 1, last = OWN_WIFI ? 10 : 254;
+  IPAddress ip;
+  uint32_t saved = prefs.getUInt("server", 0);
+  if (searchIndex == 0 && saved) ip = IPAddress(saved);              // last server that worked first
+  else ip = IPAddress(me[0], me[1], me[2], first + (searchIndex % (last - first + 1)));
+  searchIndex++;
+  if (ip == me) return;
+  if (tryServer(ip, 120)) Serial.println("Server found at " + serverIP.toString());
 }
 
 // ---------- calibrate the standing position (0 degrees) ----------
@@ -186,7 +183,7 @@ void recalibrate() {
 
 // ---------- send one rep result over TCP ----------
 void sendRep(const char* result, const char* reason, float depth, float backLean, unsigned long ms) {
-  if (!tcp.connected()) tcp.connect(serverIP, TCP_PORT, 500);
+  if (!tcp.connected()) tcp.connect(serverIP, TCP_PORT, 200);
   if (!tcp.connected()) { Serial.println("(server not reachable - rep not saved)"); return; }
   if (back.present)
     tcp.printf("U1|%s|depth=%.0f|time=%lu|back=%.0f|reason=%s\n", result, depth, ms, backLean, reason);
@@ -213,36 +210,25 @@ void setup() {
     WiFi.softAP(AP_NAME, AP_PASS);
     Serial.printf("WiFi \"%s\" is on (password %s). Connect the laptop to it.\n", AP_NAME, AP_PASS);
   } else {
-    WiFi.begin(ssid, pass);
-    Serial.print("Connecting to WiFi");
-    while (WiFi.status() != WL_CONNECTED) {
-      digitalWrite(2, !digitalRead(2));   // blinking LED = connecting
-      delay(300);
-      Serial.print(".");
-    }
-    Serial.println("\nWiFi OK: " + WiFi.localIP().toString());
+    WiFi.begin(ssid, pass);                // joins in the background
+    Serial.printf("Joining WiFi \"%s\" in the background\n", ssid);
   }
-
-  // short blinks = waiting for the laptop + server; works in any start order
-  waitForServer();
 
   pinMode(0, INPUT_PULLUP);             // BOOT button = recalibrate later without restarting
   recalibrate();
-  if (!tcp.connected()) tcp.connect(serverIP, TCP_PORT, 500);
 }
 
 // ---------- keep the server connection alive ----------
 unsigned long lastCheck = 0;
 int failedChecks = 0;
 void keepConnected() {
-  if (millis() - lastCheck < 3000) return;
+  if (!serverFound || millis() - lastCheck < 3000) return;
   lastCheck = millis();
   if (tcp.connected()) { failedChecks = 0; return; }
-  if (tcp.connect(serverIP, TCP_PORT, 300)) { failedChecks = 0; Serial.println("Reconnected to server"); return; }
-  if (++failedChecks >= 3) {               // laptop changed address or server moved
-    Serial.println("Server lost - searching again...");
-    if (findServer()) Serial.println("Server found at " + serverIP.toString());
-    failedChecks = 0;
+  if (tcp.connect(serverIP, TCP_PORT, 120)) { failedChecks = 0; Serial.println("Reconnected to server"); return; }
+  if (++failedChecks >= 3) {               // server stopped or laptop left: search again
+    Serial.println("Server lost - searching in the background");
+    serverFound = false; failedChecks = 0;
   }
 }
 
@@ -257,12 +243,16 @@ void loop() {
   float bRaw = angleOf(back);
   float b = bRaw < 0 ? -1 : min(bRaw * BACK_SCALE, 90.0f);   // back lean, -1 = no sensor
 
-  // live angles -> UDP
+  // live angles -> USB (web page) and UDP (server, if found)
+  Serial.printf("ANGLE|%.1f|%.1f\n", t, b);
+  searchStep();
   keepConnected();
-  udp.beginPacket(serverIP, UDP_PORT);
-  if (b >= 0) udp.printf("U1|THIGH=%.1f|BACK=%.1f", t, b);
-  else        udp.printf("U1|THIGH=%.1f", t);
-  udp.endPacket();
+  if (serverFound) {
+    udp.beginPacket(serverIP, UDP_PORT);
+    if (b >= 0) udp.printf("U1|THIGH=%.1f|BACK=%.1f", t, b);
+    else        udp.printf("U1|THIGH=%.1f", t);
+    udp.endPacket();
+  }
 
   // rep detection -> TCP
   if (!inRep && t > START_ANGLE) {
@@ -288,7 +278,8 @@ void loop() {
       if (!backOk) Serial.print("  (back leaning too far)");
       Serial.printf("  Score %d/%d\n", correct, reps);
 
-      sendRep(result, reason, maxThigh, maxBack, ms);
+      Serial.printf("REP|%s|%.0f|%d|%d|%.0f|%s\n", result, maxThigh, reps, correct, back.present ? maxBack : -1.0f, reason);
+      if (serverFound) sendRep(result, reason, maxThigh, maxBack, ms);
     }
   }
   delay(50);
