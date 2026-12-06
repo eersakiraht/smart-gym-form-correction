@@ -95,11 +95,11 @@ void setup() {
   calibrate(thigh);
   calibrate(back);
   Serial.println("Ready! Start squatting.");
-  Serial.println("Click the THIGH sensor and set its acceleration:");
-  Serial.println("  Good squat : x=0.77  z=0.64   (thigh ~90 deg)");
-  Serial.println("  Half squat : x=0.50  z=0.87   (thigh ~54 deg)");
-  Serial.println("  Stand up   : x=0.00  z=1.00   (ends the rep)");
-  Serial.println("Lean forward: click the BACK sensor, set x=0.82  z=0.57 during a squat");
+  Serial.println("Click the THIGH sensor, keep Z = 1 and move only X:");
+  Serial.println("  Good squat : X = 1.2   (thigh ~90 deg -> GREEN)");
+  Serial.println("  Half squat : X = 0.7   (thigh ~63 deg -> RED)");
+  Serial.println("  Stand up   : X = 0     (ends the rep - always stand between reps)");
+  Serial.println("Lean forward: click the BACK sensor, set X = 1.5 during a good squat");
   Serial.println("--------------------------------------------------------------");
 }
 
