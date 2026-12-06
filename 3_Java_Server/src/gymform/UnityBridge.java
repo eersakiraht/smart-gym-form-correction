@@ -5,7 +5,8 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 
 /**
- * Sends messages to the Unity avatar over UDP (Config.UNITY_HOST, normally this laptop).
+ * Sends messages to the Unity avatar over UDP (Config.UNITY_HOST, normally this laptop),
+ * and the same messages to web browsers through WebSocketBridge (port 6002).
  *
  * Messages:
  *   ANGLE|<thigh>|<back or -1>          e.g. ANGLE|72.4|-1
@@ -15,13 +16,16 @@ import java.net.InetAddress;
 public class UnityBridge {
     private final DatagramSocket socket;
     private final InetAddress unityHost;
+    private final WebSocketBridge web = new WebSocketBridge();   // same messages for the web build
 
     public UnityBridge() throws Exception {
         socket = new DatagramSocket();
         unityHost = InetAddress.getByName(Config.UNITY_HOST);   // 127.0.0.1 unless set
+        new Thread(web, "websocket").start();
     }
 
     public void send(String msg) {
+        web.broadcast(msg);                                     // browsers (GitHub Pages avatar)
         try {
             byte[] data = msg.getBytes();
             socket.send(new DatagramPacket(data, data.length, unityHost, Config.UNITY_PORT));

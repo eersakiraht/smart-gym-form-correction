@@ -14,7 +14,8 @@ COPY --from=build /build/lib ./lib
 # 6000/tcp  rep results from the ESP32
 # 5005/udp  live angles from the ESP32
 # 1099/tcp  RMI registry, 1100/tcp RMI object (trainer console)
-EXPOSE 6000 5005/udp 1099 1100
+# 6002/tcp  WebSocket for the web build (GitHub Pages)
+EXPOSE 6000 5005/udp 1099 1100 6002
 
 ENV RMI_HOSTNAME=localhost
 CMD java -Djava.rmi.server.hostname=$RMI_HOSTNAME -cp "classes:lib/*" gymform.ServerMain

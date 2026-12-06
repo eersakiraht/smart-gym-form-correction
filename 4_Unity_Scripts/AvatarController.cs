@@ -84,7 +84,10 @@ public class AvatarController : MonoBehaviour
     [Tooltip("Optional: shows the live back lean from the back sensor")]
     public TMP_Text backText;
 
-    [Header("Testing without the ESP32 (always on in WebGL builds)")]
+    [Header("Web build: live data from the Java server on this laptop")]
+    public string webSocketUrl = "ws://localhost:6002";
+
+    [Header("Testing without the ESP32 (web build uses it until the server answers)")]
     public bool useTestSlider = false;
     [Range(0, 110)] public float testThighAngle = 0;
     [Range(0, 70)]  public float testBackAngle = 15;
@@ -191,7 +194,8 @@ public class AvatarController : MonoBehaviour
         }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-        useTestSlider = true;          // browsers can't receive UDP, so the web build uses the sliders
+        useTestSlider = true;          // sliders until the Java server answers on the WebSocket
+        SmartGymConnect(webSocketUrl, gameObject.name);
 #else
         StartListening();
 #endif
@@ -236,28 +240,50 @@ public class AvatarController : MonoBehaviour
         }
     }
 
+    // One message from the Java server - from UDP (Editor / Windows) or the WebSocket (web build)
+    void ProcessMessage(string msg)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var num = System.Globalization.NumberStyles.Float;
+        string[] p = msg.Split('|');
+        if (p[0] == "ANGLE" && p.Length >= 2)
+        {
+            float.TryParse(p[1], num, inv, out netThigh);
+            if (p.Length >= 3) float.TryParse(p[2], num, inv, out netBack);
+            Interlocked.Exchange(ref lastPacketTicks, DateTime.UtcNow.Ticks);
+        }
+        else if (p[0] == "REP")
+        {
+            repEvents.Enqueue(msg);
+        }
+    }
+
+    // ---- web build: live data through a WebSocket (browsers can't receive UDP) ----
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    static extern void SmartGymConnect(string url, string objectName);
+#endif
+
+    // called by the browser (Assets/Plugins/WebGL/SmartGymSocket.jslib)
+    public void OnSocketMessage(string msg) { ProcessMessage(msg.Trim()); }
+
+    public void OnSocketStatus(string status)
+    {
+        bool live = status == "open";
+        useTestSlider = !live;              // live data when the server is reachable, sliders otherwise
+        testInRep = false;
+        Debug.Log("[Avatar] WebSocket " + status);
+    }
+
     void ReceiveLoop()
     {
         IPEndPoint any = new IPEndPoint(IPAddress.Any, 0);
-        var inv = System.Globalization.CultureInfo.InvariantCulture;
-        var num = System.Globalization.NumberStyles.Float;
         while (running)
         {
             try
             {
                 byte[] data = udp.Receive(ref any);
-                string msg = Encoding.UTF8.GetString(data).Trim();
-                string[] p = msg.Split('|');
-                if (p[0] == "ANGLE" && p.Length >= 2)
-                {
-                    float.TryParse(p[1], num, inv, out netThigh);
-                    if (p.Length >= 3) float.TryParse(p[2], num, inv, out netBack);
-                    Interlocked.Exchange(ref lastPacketTicks, DateTime.UtcNow.Ticks);
-                }
-                else if (p[0] == "REP")
-                {
-                    repEvents.Enqueue(msg);
-                }
+                ProcessMessage(Encoding.UTF8.GetString(data).Trim());
             }
             catch (SocketException) { }
             catch (ObjectDisposedException) { break; }

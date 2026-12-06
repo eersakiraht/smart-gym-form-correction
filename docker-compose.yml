@@ -44,6 +44,7 @@ services:
     ports:
       - "6000:6000"          # ESP32 rep results (TCP)
       - "5005:5005/udp"      # ESP32 live angles (UDP)
+      - "6002:6002"          # web browsers (WebSocket) - the GitHub Pages avatar
       - "1099:1099"          # RMI registry
       - "1100:1100"          # RMI object
     stdin_open: true

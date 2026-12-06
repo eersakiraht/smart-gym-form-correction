@@ -18,6 +18,7 @@ public class Config {
     public static final int TCP_PORT   = 6000;   // ESP32 -> server: rep results
     public static final int UDP_PORT   = 5005;   // ESP32 -> server: live angles
     public static final int UNITY_PORT = 6001;   // server -> Unity
+    public static final int WEB_PORT   = 6002;   // server -> web browsers (WebSocket)
     public static final int RMI_PORT   = 1099;   // trainer console
     public static final String RMI_NAME = "TrainerService";
 

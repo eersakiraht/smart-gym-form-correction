@@ -198,6 +198,7 @@ docker compose up --build         # first run creates the gymform database autom
 |---|---|
 | 6000/tcp, 5005/udp | ESP32 (finds the laptop automatically) |
 | UDP 6001 | server → Unity on the laptop (`host.docker.internal`) |
+| 6002/tcp | server → web browsers (WebSocket, the GitHub Pages avatar) |
 | 1099, 1100 | RMI trainer console |
 | 3307 | MySQL (connect Workbench to `localhost:3307` to browse the tables) |
 
@@ -212,15 +213,21 @@ the `device_ip` column shows Docker's gateway address instead of the ESP32's IP.
 
 ---
 
-## 4c. Web demo (GitHub Pages)
+## 4c. Web demo (GitHub Pages) - live with the hardware
 
 The Unity scene also runs in a browser at **https://eersakiraht.github.io/smart-gym-form-correction/**.
-Browsers can't receive UDP, so the web version always uses **test mode**: on-screen sliders for the
-thigh and back angles plus *Good squat / Half squat / Leaning* buttons. Reps are judged in the browser
-with the same rules as the ESP32 (thigh ≥ 80°, back ≤ 45°) and flash green or red.
 
-To rebuild it: Unity → **File → Build Profiles → Web → Switch Platform** → Player Settings →
-Publishing Settings → **Compression Format: Disabled** → **Build** into the `docs` folder.
+- **With the hardware:** open the page on the laptop that runs the server (Docker or Eclipse).
+  Browsers can't receive UDP, so the server also sends every message over a **WebSocket on port 6002**,
+  and the web avatar connects to `ws://localhost:6002` by itself. The avatar then moves with the real
+  sensors, exactly like `SmartGym.exe`. If the browser asks to *access devices on your local network*,
+  click **Allow**.
+- **Without the hardware or server:** after a few seconds the page falls back to **test mode**: on-screen
+  sliders and *Good squat / Half squat / Leaning* buttons, judged with the same rules (thigh ≥ 80°, back ≤ 45°).
+
+To rebuild it: put `4_Unity_Scripts/Plugins/WebGL/SmartGymSocket.jslib` in the Unity project at
+`Assets/Plugins/WebGL/`, then **File → Build Profiles → Web → Switch Profile** → Player Settings →
+Publishing Settings → **Compression Format: Disabled** → **Build**, and copy the build into `docs/`.
 
 ---
 
