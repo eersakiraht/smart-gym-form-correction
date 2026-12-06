@@ -2,25 +2,40 @@
 // Plug the ESP32 into the computer with USB, click "Connect sensor (USB)" and pick the port.
 // Works in Chrome and Edge on a computer (Web Serial). No server, WiFi or firewall needed.
 (function () {
-  // page colours: dark background, light footer so it stays readable
+  // page colours: lighter grey background, light footer so it stays readable
   var css = document.createElement('style');
-  css.textContent = 'body{background:#383838}' +
+  css.textContent = 'body{background:#5a5a5a}' +
     '#unity-build-title{color:#f2f2f2}' +
     '#unity-logo-title-footer{filter:invert(1)}';
   document.head.appendChild(css);
 
+  // one-line box in the footer bar, under the Unity window (never covers the game)
   var box = document.createElement('div');
-  box.style.cssText = 'position:fixed;top:12px;right:12px;z-index:10;font:14px Arial,sans-serif;' +
-    'background:rgba(255,255,255,.95);border:1px solid #9aa7b8;border-radius:0;padding:10px 12px;max-width:260px';
+  box.style.cssText = 'display:flex;align-items:center;gap:10px;background:#f5f5f0;border:1px solid #cfcfc8;' +
+    'border-radius:0;padding:4px 8px;font:13px Arial,sans-serif;white-space:nowrap';
   var btn = document.createElement('button');
   btn.textContent = 'Connect sensor (USB)';
-  btn.style.cssText = 'font:600 14px Arial,sans-serif;padding:8px 12px;border-radius:0;border:1px solid #000;' +
-    'background:#000;color:#fff;cursor:pointer;width:100%';
-  var status = document.createElement('div');
-  status.style.cssText = 'margin-top:6px;color:#333;font-size:12.5px';
-  status.textContent = 'No sensor: use the sliders, or plug in the ESP32.';
+  btn.style.cssText = 'font:600 13px Arial,sans-serif;padding:5px 12px;border-radius:0;border:1px solid #000;' +
+    'background:#000;color:#fff;cursor:pointer';
+  var status = document.createElement('span');
+  status.style.cssText = 'color:#333';
+  status.textContent = 'No sensor - sliders active';
   box.appendChild(btn); box.appendChild(status);
-  document.body.appendChild(box);
+
+  var footer = document.getElementById('unity-footer');
+  if (footer) {
+    box.style.position = 'absolute';
+    box.style.left = '50%';
+    box.style.top = '3px';
+    box.style.transform = 'translateX(-50%)';
+    footer.appendChild(box);
+  } else {
+    box.style.position = 'fixed';
+    box.style.bottom = '12px';
+    box.style.left = '50%';
+    box.style.transform = 'translateX(-50%)';
+    document.body.appendChild(box);
+  }
 
   var port = null, reader = null;
 
@@ -38,20 +53,20 @@
 
   async function connect() {
     if (!('serial' in navigator)) {
-      status.textContent = 'This browser cannot read USB. Open the page in Chrome or Edge on a computer.';
+      status.textContent = 'Use Chrome or Edge for USB';
       return;
     }
-    if (!window.smartGymUnity) { status.textContent = 'Wait for the avatar to finish loading, then try again.'; return; }
+    if (!window.smartGymUnity) { status.textContent = 'Avatar still loading'; return; }
     try {
       port = await navigator.serial.requestPort();
       await port.open({ baudRate: 115200 });
     } catch (e) {
-      status.textContent = 'No port chosen. Plug in the ESP32 and pick its port (CP210x / USB serial).';
+      status.textContent = 'Pick the CP210x port';
       port = null; return;
     }
     toUnity('OnSerialStatus', 'open');
     btn.textContent = 'Disconnect sensor';
-    status.textContent = 'Connected. Press BOOT on the ESP32 to calibrate, stand still, then squat.';
+    status.textContent = 'Connected - press BOOT';
     var decoder = new TextDecoderStream();
     port.readable.pipeTo(decoder.writable).catch(function () {});
     reader = decoder.readable.getReader();
@@ -69,13 +84,13 @@
         }
       }
     } catch (e) { /* unplugged */ }
-    disconnected('Sensor disconnected. Click to connect again.');
+    disconnected('Sensor disconnected');
   }
 
   async function disconnect() {
     try { if (reader) await reader.cancel(); } catch (e) {}
     try { if (port) await port.close(); } catch (e) {}
-    disconnected('Sensor disconnected.');
+    disconnected('Sensor disconnected');
   }
 
   btn.onclick = function () { if (port) disconnect(); else connect(); };
