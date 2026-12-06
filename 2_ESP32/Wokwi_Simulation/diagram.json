@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "author": "Smart Gym Form Correction",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-mpu6050", "id": "thigh", "top": -90, "left": 230, "attrs": {} },
+    { "type": "wokwi-mpu6050", "id": "back", "top": 110, "left": 230, "attrs": {} }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "thigh:VCC", "esp:3V3", "red", [] ],
+    [ "thigh:GND", "esp:GND.1", "black", [] ],
+    [ "thigh:SDA", "esp:D21", "green", [] ],
+    [ "thigh:SCL", "esp:D22", "blue", [] ],
+    [ "thigh:AD0", "esp:GND.1", "black", [] ],
+    [ "back:VCC", "esp:3V3", "red", [] ],
+    [ "back:GND", "esp:GND.1", "black", [] ],
+    [ "back:SDA", "esp:D21", "green", [] ],
+    [ "back:SCL", "esp:D22", "blue", [] ],
+    [ "back:AD0", "esp:3V3", "red", [] ]
+  ],
+  "dependencies": {}
+}
