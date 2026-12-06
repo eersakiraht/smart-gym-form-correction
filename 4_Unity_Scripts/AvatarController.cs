@@ -546,7 +546,7 @@ public class AvatarController : MonoBehaviour
         if (!useTestSlider || !showTestControls) return;
         float s = Screen.height / 720f;                       // scale with the screen
         GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
-        float w = 460, h = 150, x = (Screen.width / s - w) / 2, y = Screen.height / s - h - 16;
+        float w = 460, h = 150, x = 16, y = Screen.height / s - h - 16;   // bottom-left, clear of the avatar
 
         GUI.Box(new Rect(x, y, w, h), GUIContent.none);
         var label = new GUIStyle(GUI.skin.label) { fontSize = 16 };

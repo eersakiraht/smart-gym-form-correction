@@ -9,33 +9,41 @@
     '#unity-logo-title-footer{filter:invert(1)}';
   document.head.appendChild(css);
 
-  // one-line box in the footer bar, under the Unity window (never covers the game)
+  // one-line box at the top right, in the gap above the Unity window (never covers the game)
   var box = document.createElement('div');
-  box.style.cssText = 'display:flex;align-items:center;gap:10px;background:#f5f5f0;border:1px solid #cfcfc8;' +
-    'border-radius:0;padding:4px 8px;font:13px Arial,sans-serif;white-space:nowrap';
+  box.style.cssText = 'position:fixed;z-index:10;display:flex;align-items:center;gap:10px;background:#f5f5f0;' +
+    'border:1px solid #cfcfc8;border-radius:0;padding:2px 6px;font:12.5px Arial,sans-serif;white-space:nowrap';
   var btn = document.createElement('button');
   btn.textContent = 'Connect sensor (USB)';
-  btn.style.cssText = 'font:600 13px Arial,sans-serif;padding:5px 12px;border-radius:0;border:1px solid #000;' +
-    'background:#000;color:#fff;cursor:pointer';
+  // same grey as the test-mode squat buttons inside Unity
+  btn.style.cssText = 'font:13px Arial,sans-serif;padding:3px 10px;border-radius:0;border:1px solid #2f2e2d;' +
+    'background:linear-gradient(#4a4847,#636261);color:#ececec;cursor:pointer';
   var status = document.createElement('span');
   status.style.cssText = 'color:#333';
   status.textContent = 'No sensor - sliders active';
   box.appendChild(btn); box.appendChild(status);
+  document.body.appendChild(box);
 
-  var footer = document.getElementById('unity-footer');
-  if (footer) {
-    box.style.position = 'absolute';
-    box.style.left = '50%';
-    box.style.top = '3px';
-    box.style.transform = 'translateX(-50%)';
-    footer.appendChild(box);
-  } else {
-    box.style.position = 'fixed';
-    box.style.bottom = '12px';
-    box.style.left = '50%';
-    box.style.transform = 'translateX(-50%)';
-    document.body.appendChild(box);
+  function place() {
+    var game = document.getElementById('unity-canvas') || document.getElementById('unity-container');
+    var gap = 5, w = box.offsetWidth, h = box.offsetHeight;
+    if (!game) { box.style.top = gap + 'px'; box.style.right = gap + 'px'; return; }
+    var r = game.getBoundingClientRect();
+    box.style.right = 'auto';
+    if (r.top - h - gap >= 2) {                                     // room above the game
+      box.style.top = (r.top - h - gap) + 'px';
+      box.style.left = Math.max(gap, r.right - w) + 'px';
+    } else if (window.innerWidth - r.right - gap >= w + gap) {        // room to the right of it
+      box.style.top = r.top + 'px';
+      box.style.left = (r.right + gap) + 'px';
+    } else {                                                          // otherwise just below it
+      box.style.top = (r.bottom + gap + 40) + 'px';
+      box.style.left = Math.max(gap, r.right - w) + 'px';
+    }
   }
+  window.addEventListener('resize', place);
+  setInterval(place, 500);                                            // follows the game as it loads
+  place();
 
   var port = null, reader = null;
 
