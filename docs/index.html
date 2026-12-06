@@ -134,6 +134,7 @@
             loadingContainer.style.display = "none";
           }
         }).then((unityInstance) => {
+                window.smartGymUnity = unityInstance;
                 document.querySelector("#unity-fullscreen-button").onclick = () => {
                   unityInstance.SetFullscreen(1);
                 };
@@ -146,5 +147,6 @@
       document.body.appendChild(script);
 
     </script>
+      <script src="smartgym-serial.js"></script>
   </body>
 </html>
