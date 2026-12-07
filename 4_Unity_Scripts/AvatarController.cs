@@ -90,7 +90,7 @@ public class AvatarController : MonoBehaviour
     [Header("Testing without the ESP32 (web build uses it until the server answers)")]
     public bool useTestSlider = false;
     [Range(0, 110)] public float testThighAngle = 0;
-    [Range(0, 70)]  public float testBackAngle = 15;
+    [Range(0, 70)]  public float testBackAngle = 0;
     [Tooltip("Draws on-screen sliders and squat buttons in test mode")]
     public bool showTestControls = true;
     [Tooltip("Same rules as the ESP32 sketch")]
@@ -528,10 +528,10 @@ public class AvatarController : MonoBehaviour
         for (float k = 0; k < 1f; k += Time.deltaTime / 0.8f)
         {
             float e = Mathf.SmoothStep(0, 1, k);
-            testThighAngle = Mathf.Lerp(depth, 0, e); testBackAngle = Mathf.Lerp(lean, 10, e);
+            testThighAngle = Mathf.Lerp(depth, 0, e); testBackAngle = Mathf.Lerp(lean, 0, e);
             yield return null;
         }
-        testThighAngle = 0; testBackAngle = 10;
+        testThighAngle = 0; testBackAngle = 0;
         testRoutine = null;
     }
 
