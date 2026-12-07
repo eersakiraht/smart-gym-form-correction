@@ -313,6 +313,16 @@ public class AvatarController : MonoBehaviour
     // ================= per frame =================
     void Update()
     {
+        double secs = (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastPacketTicks)) / 1e7;
+#if !UNITY_WEBGL || UNITY_EDITOR
+        // live data from the ESP32 always wins over the test sliders,
+        // so a build made with Use Test Slider ticked can't get stuck in test mode
+        if (useTestSlider && Interlocked.Read(ref lastPacketTicks) != 0 && secs < 1.0)
+        {
+            useTestSlider = false;
+            testInRep = false;
+        }
+#endif
         float targetThigh = useTestSlider ? testThighAngle : netThigh;
         float targetBack = useTestSlider ? testBackAngle : netBack;
         if (useTestSlider) JudgeTestRep(testThighAngle, testBackAngle);
@@ -322,7 +332,6 @@ public class AvatarController : MonoBehaviour
         float wantBack = targetBack >= 0 ? targetBack : thigh * autoLeanRatio;
         back = Mathf.Lerp(back, Mathf.Clamp(wantBack, 0f, maxLean), k);
 
-        double secs = (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastPacketTicks)) / 1e7;
         if (useTestSlider) { if (flashUntil == 0) SetText(statusText, "Test mode: move the sliders or press a squat button"); }
         else if (flashUntil == 0) SetText(statusText, secs < 1.0 ? "ESP32: connected" : "ESP32: no data");
         SetText(angleText, $"Thigh angle: {thigh:0}°");
