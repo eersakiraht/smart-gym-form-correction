@@ -30,6 +30,14 @@ server by itself.
    ```
    This downloads MySQL, creates the `gymform` tables and starts the Java server. It restarts on its own
    whenever Docker Desktop starts.
+3. Open **Command Prompt as administrator** (right-click → Run as administrator) and allow the ports
+   through Windows Firewall, so the ESP32 and the avatar can reach the server:
+   ```
+   netsh advfirewall firewall add rule name="SmartGym TCP 6000" dir=in action=allow protocol=TCP localport=6000
+   netsh advfirewall firewall add rule name="SmartGym UDP 5005" dir=in action=allow protocol=UDP localport=5005
+   netsh advfirewall firewall add rule name="SmartGym UDP 6001" dir=in action=allow protocol=UDP localport=6001
+   ```
+   Each line should answer **Ok.** (without administrator rights it says *requires elevation*).
 
 **Every demo (no internet needed):**
 1. Power the ESP32 (USB power bank). The LED gives short blinks: it is waiting for the laptop.
